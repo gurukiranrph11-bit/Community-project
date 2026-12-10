@@ -1,5 +1,11 @@
 import os
+import sys
 from pathlib import Path
+
+# Prevent local ./supabase migrations directory from shadowing the supabase-py package
+_PROJECT_ROOT = str(Path(__file__).resolve().parent)
+sys.path = [p for p in sys.path if os.path.abspath(p or ".") != _PROJECT_ROOT]
+
 import pandas as pd
 from supabase import create_client
 
@@ -27,6 +33,8 @@ MARKET_DISTANCES_KM: dict[str, tuple[str, int]] = {
 }
 
 DEFAULT_FALLBACK_DISTANCE_KM = 95
+DEFAULT_SUPABASE_URL = "https://dizvrwjwlvviuxuwbkyp.supabase.co"
+DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_w-m-9irllAzYvUukj6Pi-g_ONwDtfNe"
 
 
 def _load_env_file() -> None:
@@ -48,13 +56,16 @@ def _load_env_file() -> None:
 def main() -> None:
     _load_env_file()
 
-    url = os.environ.get("SUPABASE_URL") or os.environ.get(
-        "NEXT_PUBLIC_SUPABASE_URL"
+    url = (
+        os.environ.get("SUPABASE_URL")
+        or os.environ.get("NEXT_PUBLIC_SUPABASE_URL")
+        or DEFAULT_SUPABASE_URL
     )
     key = (
         os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
         or os.environ.get("SUPABASE_KEY")
         or os.environ.get("NEXT_PUBLIC_SUPABASE_ANON_KEY")
+        or DEFAULT_SUPABASE_ANON_KEY
     )
 
     if not url or not key:
