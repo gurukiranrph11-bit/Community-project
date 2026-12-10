@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+:root {
+  --background: #FAF7F0;
+  --foreground: #1F2937;
+  --surface: #FFFFFF;
+  --cream-soft: #F3EDE0;
+  --primary: #1B5E20;
+  --primary-hover: #144A18;
+  --primary-light: #E8F3E8;
+  --accent: #E68A00;
+  --accent-hover: #CC7A00;
+  --accent-light: #FFF4E0;
+  --muted: #4B5563;
+  --border: #E5DFD2;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-cream: #FAF7F0;
+  --color-cream-soft: var(--cream-soft);
+  --color-surface: var(--surface);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-light: var(--primary-light);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-light: var(--accent-light);
+  --color-charcoal: #1F2937;
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --font-sans: var(--font-noto-kannada), var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-kannada: var(--font-noto-kannada), sans-serif;
+  --font-jakarta: var(--font-jakarta), sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+}
+
+:lang(en) body {
+  font-family: var(--font-jakarta), var(--font-noto-kannada), system-ui, sans-serif;
+}
+
+:lang(kn) body {
+  font-family: var(--font-noto-kannada), var(--font-jakarta), system-ui, sans-serif;
+}
+
+@keyframes mistDrift {
+  0% {
+    transform: translate3d(-4%, 0, 0) scale(1.03);
+  }
+  50% {
+    transform: translate3d(4%, -1.5%, 0) scale(1.06);
+  }
+  100% {
+    transform: translate3d(-4%, 0, 0) scale(1.03);
+  }
+}
+
+.animate-mist-drift {
+  animation: mistDrift 18s ease-in-out infinite;
+}

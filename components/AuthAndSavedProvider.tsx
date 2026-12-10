@@ -1,0 +1,227 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import type { User } from "@supabase/supabase-js";
+import {
+  fetchSavedCalculations,
+  insertSavedCalculation,
+  removeSavedCalculation,
+  type NewSavedCalculationInput,
+  type SavedCalculation,
+} from "@/lib/saved-calculations";
+import { getSupabaseClient } from "@/lib/supabase";
+
+interface AuthAndSavedContextValue {
+  user: User | null;
+  authLoading: boolean;
+  savedCalculations: SavedCalculation[];
+  isLoadingSaved: boolean;
+  isDrawerOpen: boolean;
+  openDrawer: () => void;
+  closeDrawer: () => void;
+  signOut: () => Promise<void>;
+  saveCalculation: (
+    input: Omit<NewSavedCalculationInput, "user_id">
+  ) => Promise<{ ok: boolean; error: string | null }>;
+  deleteCalculation: (id: string) => Promise<void>;
+  pendingLoad: SavedCalculation | null;
+  requestLoadCalculation: (calc: SavedCalculation) => void;
+  clearPendingLoad: () => void;
+  registerLoadHandler: (handler: (calc: SavedCalculation) => void) => () => void;
+}
+
+const AuthAndSavedContext = createContext<
+  AuthAndSavedContextValue | undefined
+>(undefined);
+
+export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState<boolean>(() =>
+    Boolean(getSupabaseClient())
+  );
+  const [savedCalculations, setSavedCalculations] = useState<
+    SavedCalculation[]
+  >([]);
+  const [isLoadingSaved, setIsLoadingSaved] = useState<boolean>(false);
+  const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
+  const [pendingLoad, setPendingLoad] = useState<SavedCalculation | null>(null);
+  const loadHandlerRef = useRef<((calc: SavedCalculation) => void) | null>(
+    null
+  );
+
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      return;
+    }
+
+    let active = true;
+
+    const initSession = async () => {
+      try {
+        const { data } = await supabase.auth.getUser();
+        if (!active) return;
+        const currentUser = data.user ?? null;
+        setUser(currentUser);
+        if (currentUser) {
+          setIsLoadingSaved(true);
+          const list = await fetchSavedCalculations(currentUser.id);
+          if (active) {
+            setSavedCalculations(list);
+            setIsLoadingSaved(false);
+          }
+        }
+      } finally {
+        if (active) setAuthLoading(false);
+      }
+    };
+
+    initSession();
+
+    const { data: subscriptionData } = supabase.auth.onAuthStateChange(
+      async (_event, session) => {
+        if (!active) return;
+        const nextUser = session?.user ?? null;
+        setUser(nextUser);
+        if (nextUser) {
+          setIsLoadingSaved(true);
+          const list = await fetchSavedCalculations(nextUser.id);
+          if (active) {
+            setSavedCalculations(list);
+            setIsLoadingSaved(false);
+          }
+        } else {
+          setSavedCalculations([]);
+          setIsDrawerOpen(false);
+        }
+      }
+    );
+
+    return () => {
+      active = false;
+      subscriptionData.subscription.unsubscribe();
+    };
+  }, []);
+
+  const openDrawer = useCallback(() => setIsDrawerOpen(true), []);
+  const closeDrawer = useCallback(() => setIsDrawerOpen(false), []);
+
+  const signOut = useCallback(async () => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    setUser(null);
+    setSavedCalculations([]);
+    setIsDrawerOpen(false);
+  }, []);
+
+  const saveCalculation = useCallback(
+    async (input: Omit<NewSavedCalculationInput, "user_id">) => {
+      if (!user) {
+        return { ok: false, error: "Not signed in." };
+      }
+      const { data, error } = await insertSavedCalculation({
+        ...input,
+        user_id: user.id,
+      });
+      if (error || !data) {
+        return { ok: false, error: error ?? "Save failed." };
+      }
+      setSavedCalculations((prev) => [data, ...prev]);
+      return { ok: true, error: null };
+    },
+    [user]
+  );
+
+  const deleteCalculation = useCallback(async (id: string) => {
+    const { error } = await removeSavedCalculation(id);
+    if (!error) {
+      setSavedCalculations((prev) => prev.filter((item) => item.id !== id));
+    }
+  }, []);
+
+  const registerLoadHandler = useCallback(
+    (handler: (calc: SavedCalculation) => void) => {
+      loadHandlerRef.current = handler;
+      return () => {
+        if (loadHandlerRef.current === handler) {
+          loadHandlerRef.current = null;
+        }
+      };
+    },
+    []
+  );
+
+  const requestLoadCalculation = useCallback((calc: SavedCalculation) => {
+    setIsDrawerOpen(false);
+    if (loadHandlerRef.current) {
+      loadHandlerRef.current(calc);
+    } else {
+      setPendingLoad(calc);
+    }
+  }, []);
+
+  const clearPendingLoad = useCallback(() => {
+    setPendingLoad(null);
+  }, []);
+
+  const value = useMemo<AuthAndSavedContextValue>(
+    () => ({
+      user,
+      authLoading,
+      savedCalculations,
+      isLoadingSaved,
+      isDrawerOpen,
+      openDrawer,
+      closeDrawer,
+      signOut,
+      saveCalculation,
+      deleteCalculation,
+      pendingLoad,
+      requestLoadCalculation,
+      clearPendingLoad,
+      registerLoadHandler,
+    }),
+    [
+      user,
+      authLoading,
+      savedCalculations,
+      isLoadingSaved,
+      isDrawerOpen,
+      openDrawer,
+      closeDrawer,
+      signOut,
+      saveCalculation,
+      deleteCalculation,
+      pendingLoad,
+      requestLoadCalculation,
+      clearPendingLoad,
+      registerLoadHandler,
+    ]
+  );
+
+  return (
+    <AuthAndSavedContext.Provider value={value}>
+      {children}
+    </AuthAndSavedContext.Provider>
+  );
+}
+
+export function useAuthAndSaved(): AuthAndSavedContextValue {
+  const ctx = useContext(AuthAndSavedContext);
+  if (!ctx) {
+    throw new Error(
+      "useAuthAndSaved must be used within an AuthAndSavedProvider"
+    );
+  }
+  return ctx;
+}

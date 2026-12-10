@@ -1,0 +1,186 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { motion } from "framer-motion";
+import { Bookmark, LogIn, LogOut, MapPin, UserCheck } from "lucide-react";
+import { useAuthAndSaved } from "@/components/AuthAndSavedProvider";
+import { useLanguage } from "@/components/LanguageProvider";
+
+export function Navbar() {
+  const pathname = usePathname();
+  const { locale, setLocale, t } = useLanguage();
+  const { user, authLoading, savedCalculations, openDrawer, signOut } =
+    useAuthAndSaved();
+
+  // Login page provides its own centered emblem and top-right toggle
+  if (pathname === "/login") {
+    return null;
+  }
+
+  const displayIdentity =
+    (user?.user_metadata?.full_name as string | undefined) ||
+    user?.email ||
+    "";
+
+  return (
+    <header className="sticky top-0 z-40 w-full border-b border-border bg-cream/95 backdrop-blur-md shadow-[0_2px_10px_rgba(27,94,32,0.06)]">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:h-[72px] sm:gap-4 sm:px-6 lg:px-8">
+        {/* Left: Emblem Logo + Title + Desktop Region Pill */}
+        <Link
+          href="/"
+          className="flex min-w-0 items-center gap-2.5 sm:gap-3.5"
+        >
+          <Image
+            src="/images/kisanbhav-logo.png"
+            alt="KisanBhav logo"
+            width={40}
+            height={40}
+            priority
+            className="h-9 w-9 shrink-0 rounded-full border border-[#1B5E20]/20 object-cover shadow-sm sm:h-10 sm:w-10"
+          />
+
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5">
+              <span className="truncate text-base font-extrabold tracking-tight text-primary sm:text-xl">
+                {t.brand.name}
+              </span>
+
+              <span className="hidden items-center gap-1.5 rounded-full border border-primary/15 bg-primary-light/75 px-3 py-1 text-xs font-semibold text-primary lg:inline-flex">
+                <MapPin
+                  className="h-3.5 w-3.5 shrink-0 text-accent"
+                  strokeWidth={2.25}
+                />
+                <span className="whitespace-nowrap">{t.nav.regionTag}</span>
+              </span>
+            </div>
+            <p className="hidden truncate text-[11px] font-medium text-muted sm:block sm:text-xs">
+              {t.brand.subtitle}
+            </p>
+          </div>
+        </Link>
+
+        {/* Right: Auth / Saved Controls + Prominent Language Pill Toggle */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+          {!authLoading &&
+            (user ? (
+              <>
+                {displayIdentity && (
+                  <span className="hidden max-w-[160px] items-center gap-1.5 truncate rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 xl:inline-flex">
+                    <UserCheck className="h-3.5 w-3.5 shrink-0 text-teal-600" />
+                    <span className="truncate">{displayIdentity}</span>
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  onClick={openDrawer}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-amber-300 bg-gradient-to-r from-amber-100 to-orange-100 px-2.5 py-1.5 text-xs font-bold text-amber-950 shadow-2xs transition-colors hover:from-amber-200 hover:to-orange-200 sm:px-3.5 sm:text-sm"
+                >
+                  <Bookmark className="h-3.5 w-3.5 text-amber-700" />
+                  <span className="whitespace-nowrap">
+                    {t.auth.savedNavButton(savedCalculations.length)}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={signOut}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 sm:px-3 sm:text-sm"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">
+                    {t.auth.signOutButton}
+                  </span>
+                </button>
+              </>
+            ) : (
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-950 shadow-2xs transition-colors hover:bg-amber-100 sm:px-4 sm:text-sm"
+              >
+                <LogIn className="h-3.5 w-3.5 text-amber-700" />
+                <span className="whitespace-nowrap">
+                  {t.auth.loginNavButton}
+                </span>
+              </Link>
+            ))}
+
+          <div
+            role="group"
+            aria-label={t.nav.toggleAriaLabel}
+            className="inline-flex shrink-0 items-center rounded-full border-2 border-primary/25 bg-surface p-1 shadow-sm"
+          >
+            <button
+              type="button"
+              onClick={() => setLocale("kn")}
+              aria-pressed={locale === "kn"}
+              className={`relative cursor-pointer rounded-full px-2 py-1 text-[11px] font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 sm:px-3.5 sm:py-1.5 sm:text-sm ${
+                locale === "kn"
+                  ? "text-slate-950"
+                  : "text-slate-700 hover:text-amber-800"
+              }`}
+            >
+              {locale === "kn" && (
+                <motion.span
+                  layoutId="kisanbhav-lang-pill"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                  className="absolute inset-0 rounded-full border border-white/80 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-400 shadow-sm"
+                />
+              )}
+              <span className="relative z-10 font-kannada">
+                {t.nav.kannadaLabel}
+              </span>
+            </button>
+
+            <span
+              aria-hidden="true"
+              className="mx-0.5 select-none text-xs font-medium text-border sm:mx-1"
+            >
+              |
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setLocale("en")}
+              aria-pressed={locale === "en"}
+              className={`relative cursor-pointer rounded-full px-2 py-1 text-[11px] font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 sm:px-3.5 sm:py-1.5 sm:text-sm ${
+                locale === "en"
+                  ? "text-slate-950"
+                  : "text-slate-700 hover:text-amber-800"
+              }`}
+            >
+              {locale === "en" && (
+                <motion.span
+                  layoutId="kisanbhav-lang-pill"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                  className="absolute inset-0 rounded-full border border-white/80 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-400 shadow-sm"
+                />
+              )}
+              <span className="relative z-10 font-jakarta">
+                {t.nav.englishLabel}
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile Region Sub-bar (< lg) */}
+      <div className="border-t border-border/70 bg-cream-soft/80 px-4 py-1.5 lg:hidden">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 text-xs font-medium text-primary">
+          <span className="inline-flex min-w-0 items-center gap-1.5">
+            <MapPin
+              className="h-3.5 w-3.5 shrink-0 text-accent"
+              strokeWidth={2.25}
+            />
+            <span className="truncate">{t.nav.regionTag}</span>
+          </span>
+          <span className="shrink-0 font-semibold text-primary">
+            {t.brand.stateTag}
+          </span>
+        </div>
+      </div>
+    </header>
+  );
+}
