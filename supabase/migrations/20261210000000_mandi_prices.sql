@@ -46,3 +46,8 @@ create policy "Public can read mandi_prices"
   for select
   to anon, authenticated
   using (true);
+
+grant usage on schema public to anon, authenticated, service_role;
+grant select on public.mandi_distances, public.mandi_prices to anon, authenticated;
+grant all on public.mandi_distances, public.mandi_prices to service_role;
+grant usage, select on all sequences in schema public to anon, authenticated, service_role;

@@ -45,3 +45,7 @@ create policy "Users can delete their own saved calculations"
   for delete
   to authenticated
   using (auth.uid() = user_id);
+
+grant usage on schema public to anon, authenticated, service_role;
+grant select, insert, delete on public.saved_calculations to authenticated;
+grant all on public.saved_calculations to service_role;
