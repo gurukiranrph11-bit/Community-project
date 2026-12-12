@@ -226,7 +226,10 @@ export default function LoginPage() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/`,
+          redirectTo:
+            typeof window !== "undefined"
+              ? `${window.location.origin}/`
+              : undefined,
         },
       });
 
@@ -275,6 +278,10 @@ export default function LoginPage() {
           email: email.trim(),
           password,
           options: {
+            emailRedirectTo:
+              typeof window !== "undefined"
+                ? `${window.location.origin}/`
+                : undefined,
             data: {
               full_name: fullName.trim(),
               district,
