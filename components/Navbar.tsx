@@ -21,6 +21,7 @@ export function Navbar() {
 
   const displayIdentity =
     (user?.user_metadata?.full_name as string | undefined) ||
+    (user?.user_metadata?.name as string | undefined) ||
     user?.email ||
     "";
 
@@ -67,7 +68,7 @@ export function Navbar() {
             (user ? (
               <>
                 {displayIdentity && (
-                  <span className="hidden max-w-[160px] items-center gap-1.5 truncate rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 xl:inline-flex">
+                  <span className="hidden max-w-[160px] items-center gap-1.5 truncate rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 md:inline-flex">
                     <UserCheck className="h-3.5 w-3.5 shrink-0 text-teal-600" />
                     <span className="truncate">{displayIdentity}</span>
                   </span>

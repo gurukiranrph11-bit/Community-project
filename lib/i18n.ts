@@ -151,6 +151,8 @@ export interface Translations {
     signUpSubmit: string;
     submittingLabel: string;
     orDivider: string;
+    googleSignInButton: string;
+    googleRedirectingLabel: string;
     demoBypassButton: string;
     demoBypassHint: string;
     missingSupabaseError: string;
@@ -333,6 +335,8 @@ export const translations: Record<Locale, Translations> = {
       signUpSubmit: "ಖಾತೆ ರಚಿಸಿ",
       submittingLabel: "ಪ್ರಕ್ರಿಯೆ ನಡೆಯುತ್ತಿದೆ...",
       orDivider: "ಅಥವಾ • OR",
+      googleSignInButton: "Google ನೊಂದಿಗೆ ಮುಂದುವರಿಯಿರಿ • Continue with Google",
+      googleRedirectingLabel: "Google ಗೆ ಸಂಪರ್ಕಿಸಲಾಗುತ್ತಿದೆ...",
       demoBypassButton: "ಅತಿಥಿಯಾಗಿ ಮುಂದುವರಿಯಿರಿ • Continue as Demo Farmer",
       demoBypassHint: "ನೋಂದಣಿ ಇಲ್ಲದೆ ತಕ್ಷಣ ಕ್ಯಾಲ್ಕುಲೇಟರ್ ಪರೀಕ್ಷಿಸಿ",
       missingSupabaseError:
@@ -555,6 +559,8 @@ export const translations: Record<Locale, Translations> = {
       signUpSubmit: "Create Account",
       submittingLabel: "Please wait...",
       orDivider: "ಅಥವಾ • OR",
+      googleSignInButton: "Google ನೊಂದಿಗೆ ಮುಂದುವರಿಯಿರಿ • Continue with Google",
+      googleRedirectingLabel: "Connecting to Google...",
       demoBypassButton: "ಅತಿಥಿಯಾಗಿ ಮುಂದುವರಿಯಿರಿ • Continue as Demo Farmer",
       demoBypassHint: "Test the full calculator immediately without signing up",
       missingSupabaseError:

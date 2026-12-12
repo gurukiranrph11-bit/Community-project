@@ -68,16 +68,30 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
 
     const initSession = async () => {
       try {
-        const { data } = await supabase.auth.getUser();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        let currentUser = session?.user ?? null;
+
+        if (!currentUser) {
+          const { data } = await supabase.auth.getUser();
+          currentUser = data.user ?? null;
+        }
+
         if (!active) return;
-        const currentUser = data.user ?? null;
         setUser(currentUser);
+
         if (currentUser) {
           setIsLoadingSaved(true);
-          const list = await fetchSavedCalculations(currentUser.id);
-          if (active) {
-            setSavedCalculations(list);
-            setIsLoadingSaved(false);
+          try {
+            const list = await fetchSavedCalculations(currentUser.id);
+            if (active) {
+              setSavedCalculations(list);
+            }
+          } finally {
+            if (active) {
+              setIsLoadingSaved(false);
+            }
           }
         }
       } finally {
@@ -92,15 +106,23 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
         if (!active) return;
         const nextUser = session?.user ?? null;
         setUser(nextUser);
+        setAuthLoading(false);
+
         if (nextUser) {
           setIsLoadingSaved(true);
-          const list = await fetchSavedCalculations(nextUser.id);
-          if (active) {
-            setSavedCalculations(list);
-            setIsLoadingSaved(false);
+          try {
+            const list = await fetchSavedCalculations(nextUser.id);
+            if (active) {
+              setSavedCalculations(list);
+            }
+          } finally {
+            if (active) {
+              setIsLoadingSaved(false);
+            }
           }
         } else {
           setSavedCalculations([]);
+          setIsLoadingSaved(false);
           setIsDrawerOpen(false);
         }
       }

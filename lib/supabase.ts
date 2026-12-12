@@ -4,11 +4,11 @@ const DEFAULT_SUPABASE_URL = "https://dizvrwjwlvviuxuwbkyp.supabase.co";
 const DEFAULT_SUPABASE_ANON_KEY =
   "sb_publishable_w-m-9irllAzYvUukj6Pi-g_ONwDtfNe";
 
-let cachedClient: SupabaseClient | null = null;
+let cachedBrowserClient: SupabaseClient | null = null;
 
 /**
- * Returns a browser/server Supabase client using environment overrides or
- * the configured KisanBhav Supabase project credentials.
+ * Returns a Supabase client configured for OAuth URL session detection and
+ * automatic session persistence in the browser.
  */
 export function getSupabaseClient(): SupabaseClient | null {
   const url =
@@ -21,9 +21,25 @@ export function getSupabaseClient(): SupabaseClient | null {
     return null;
   }
 
-  if (!cachedClient) {
-    cachedClient = createClient(url, anonKey);
+  if (typeof window === "undefined") {
+    return createClient(url, anonKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    });
   }
 
-  return cachedClient;
+  if (!cachedBrowserClient) {
+    cachedBrowserClient = createClient(url, anonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+      },
+    });
+  }
+
+  return cachedBrowserClient;
 }

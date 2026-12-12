@@ -36,6 +36,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
 
@@ -43,6 +44,37 @@ export default function LoginPage() {
     setMode(nextMode);
     setErrorMessage(null);
     setNoticeMessage(null);
+  };
+
+  const handleGoogleSignIn = async () => {
+    setErrorMessage(null);
+    setNoticeMessage(null);
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setErrorMessage(t.auth.missingSupabaseError);
+      return;
+    }
+
+    setIsGoogleLoading(true);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/`,
+        },
+      });
+
+      if (error) {
+        setErrorMessage(error.message);
+        setIsGoogleLoading(false);
+      }
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Google sign-in failed."
+      );
+      setIsGoogleLoading(false);
+    }
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -204,6 +236,77 @@ export default function LoginPage() {
 
         {/* Elevated White Auth Card */}
         <div className="rounded-3xl border border-stone-200/80 bg-white p-7 shadow-[0_20px_50px_rgba(17,24,39,0.08)] md:p-9">
+          {/* Inline Error / Success Status Banners */}
+          {errorMessage && (
+            <div
+              role="alert"
+              className="mb-5 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-800 sm:text-sm"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
+          {noticeMessage && (
+            <div
+              role="status"
+              className="mb-5 flex items-start gap-2.5 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-xs font-semibold text-teal-900 sm:text-sm"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
+              <span>{noticeMessage}</span>
+            </div>
+          )}
+
+          {/* Primary Google OAuth Button */}
+          <GlassShatterButton
+            type="button"
+            disabled={isGoogleLoading || isSubmitting}
+            onClick={handleGoogleSignIn}
+            className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-2xl border-2 border-stone-200 bg-white px-5 py-3.5 text-xs font-extrabold text-slate-900 shadow-sm transition-all hover:border-amber-400 hover:bg-amber-50/70 disabled:cursor-not-allowed disabled:opacity-65 sm:text-sm"
+          >
+            {isGoogleLoading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin text-amber-600" />
+                <span>{t.auth.googleRedirectingLabel}</span>
+              </>
+            ) : (
+              <>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  className="h-5 w-5 shrink-0"
+                >
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.5 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.02v3.14C3.03 21.18 7.21 24 12 24Z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.03 14.04A7.18 7.18 0 0 1 4.65 12c0-.71.13-1.4.38-2.04V6.82H1.02A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.02 5.18l4.01-3.14Z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.03 2.82 1.02 6.82l4.01 3.14C6.01 6.94 8.76 4.75 12 4.75Z"
+                  />
+                </svg>
+                <span>{t.auth.googleSignInButton}</span>
+              </>
+            )}
+          </GlassShatterButton>
+
+          {/* OR Divider */}
+          <div className="my-5 flex items-center gap-3">
+            <span className="h-px flex-1 bg-stone-200" />
+            <span className="text-xs font-bold tracking-wide text-stone-400">
+              {t.auth.orDivider}
+            </span>
+            <span className="h-px flex-1 bg-stone-200" />
+          </div>
+
           {/* Segmented Auth Mode Tabs */}
           <div className="mb-6 grid grid-cols-2 gap-2 rounded-2xl border border-stone-200 bg-[#F7F2EA] p-1.5">
             <button
@@ -229,27 +332,6 @@ export default function LoginPage() {
               {t.auth.signUpTab}
             </button>
           </div>
-
-          {/* Inline Error / Success Status Banners */}
-          {errorMessage && (
-            <div
-              role="alert"
-              className="mb-5 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-800 sm:text-sm"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
-
-          {noticeMessage && (
-            <div
-              role="status"
-              className="mb-5 flex items-start gap-2.5 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-xs font-semibold text-teal-900 sm:text-sm"
-            >
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
-              <span>{noticeMessage}</span>
-            </div>
-          )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === "signup" && (
