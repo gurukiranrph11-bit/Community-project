@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -916,6 +917,29 @@ export default function LoginPage() {
             <p className="mt-2 text-center text-[11px] font-medium text-stone-500">
               {t.auth.demoBypassHint}
             </p>
+
+            {/* Legal Footer Links for Google OAuth Verification */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3 border-t border-stone-200/80 pt-3 text-[11px] font-semibold text-stone-500">
+              <Link
+                href="/privacy"
+                className="transition-colors hover:text-amber-700 hover:underline"
+              >
+                {locale === "kn"
+                  ? "ಗೌಪ್ಯತಾ ನೀತಿ • Privacy Policy"
+                  : "Privacy Policy • ಗೌಪ್ಯತಾ ನೀತಿ"}
+              </Link>
+              <span aria-hidden="true" className="text-stone-300">
+                •
+              </span>
+              <Link
+                href="/terms"
+                className="transition-colors hover:text-amber-700 hover:underline"
+              >
+                {locale === "kn"
+                  ? "ಸೇವಾ ನಿಯಮಗಳು • Terms of Service"
+                  : "Terms of Service • ಸೇವಾ ನಿಯಮಗಳು"}
+              </Link>
+            </div>
           </div>
         </motion.section>
       </main>
