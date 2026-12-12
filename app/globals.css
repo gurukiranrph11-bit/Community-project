@@ -69,3 +69,22 @@ body {
 .animate-mist-drift {
   animation: mistDrift 18s ease-in-out infinite;
 }
+
+@keyframes apmcMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-apmc-marquee {
+  display: flex;
+  width: max-content;
+  animation: apmcMarquee 26s linear infinite;
+}
+
+.animate-apmc-marquee:hover {
+  animation-play-state: paused;
+}

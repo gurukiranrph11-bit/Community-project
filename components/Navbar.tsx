@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Bookmark, LogIn, LogOut, MapPin, UserCheck } from "lucide-react";
 import { useAuthAndSaved } from "@/components/AuthAndSavedProvider";
@@ -10,6 +10,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 
 export function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { locale, setLocale, t } = useLanguage();
   const { user, authLoading, savedCalculations, openDrawer, signOut } =
     useAuthAndSaved();
@@ -18,6 +19,14 @@ export function Navbar() {
   if (pathname === "/login") {
     return null;
   }
+
+  const handleSignOut = async () => {
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem("kisanbhav_demo_mode");
+    }
+    await signOut();
+    router.replace("/login");
+  };
 
   const displayIdentity =
     (user?.user_metadata?.full_name as string | undefined) ||
@@ -87,7 +96,7 @@ export function Navbar() {
 
                 <button
                   type="button"
-                  onClick={signOut}
+                  onClick={handleSignOut}
                   className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 sm:px-3 sm:text-sm"
                 >
                   <LogOut className="h-3.5 w-3.5" />

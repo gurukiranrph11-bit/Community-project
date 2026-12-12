@@ -157,6 +157,22 @@ export interface Translations {
     demoBypassHint: string;
     missingSupabaseError: string;
     signUpConfirmNotice: string;
+    sessionCheckingLabel: string;
+    gateway: {
+      livePill: string;
+      heroTitle: string;
+      heroSubtitle: string;
+      simTitle: string;
+      simQtyBadge: (qty: number) => string;
+      nearestLabel: string;
+      optimalLabel: string;
+      modalShort: string;
+      deductionShort: string;
+      netTakeHomeLabel: string;
+      extraGainPrefix: string;
+      tickerLabel: string;
+      emailToggleLabel: string;
+    };
   };
   saved: {
     saveButton: string;
@@ -343,6 +359,23 @@ export const translations: Record<Locale, Translations> = {
         "Supabase Auth ಪರಿಸರ ಕೀಗಳು (.env.local) ಇನ್ನೂ ಸೆಟ್ ಆಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಡೆಮೊ ರೈತರಾಗಿ ಮುಂದುವರಿಯಿರಿ.",
       signUpConfirmNotice:
         "ಖಾತೆ ರಚಿಸಲಾಗಿದೆ! ನಿಮ್ಮ ಇಮೇಲ್ ಪರಿಶೀಲಿಸಿ ಅಥವಾ ಲಾಗಿನ್ ಮಾಡಿ.",
+      sessionCheckingLabel: "ಕಿಸಾನ್‌ಭಾವ್ ಪ್ರವೇಶ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...",
+      gateway: {
+        livePill: "ಲೈವ್ ಮಂಡಿ ಕಮಾಂಡ್ ಗೇಟ್‌ವೇ",
+        heroTitle: "ಬೆಳೆ ಮಾರಾಟಕ್ಕೂ ಮುನ್ನ ನಿಮ್ಮ ನಿಜವಾದ ನಿವ್ವಳ ಲಾಭ ನೋಡಿ",
+        heroSubtitle:
+          "ಹತ್ತಿರದ ಮಂಡಿಗಿಂತ ಉತ್ತಮ ಮಂಡಿಯಲ್ಲಿ ಸಾರಿಗೆ ಮತ್ತು ಹಮಾಲಿ ಕಳೆದು ಎಷ್ಟು ಹೆಚ್ಚು ಹಣ ಉಳಿಯುತ್ತದೆ ಎಂಬುದನ್ನು ತಕ್ಷಣ ಹೋಲಿಸಿ.",
+        simTitle: "ಲೈವ್ ಲಾಭದ ನೈಜ ಹೋಲಿಕೆ",
+        simQtyBadge: (qty) => `${qty} ಕ್ವಿಂಟಾಲ್‌ಗೆ`,
+        nearestLabel: "ಹತ್ತಿರದ ಮಂಡಿ",
+        optimalLabel: "ಅತಿ ಹೆಚ್ಚು ನಿವ್ವಳ ಲಾಭ",
+        modalShort: "ಮಾದರಿ ದರ",
+        deductionShort: "ಸಾಗಣೆ + ಹಮಾಲಿ",
+        netTakeHomeLabel: "ಕೈಗೆ ಸಿಗುವ ನಿವ್ವಳ ಹಣ",
+        extraGainPrefix: "ಹೆಚ್ಚುವರಿ ಲಾಭ:",
+        tickerLabel: "ಲೈವ್ APMC ದರಗಳು",
+        emailToggleLabel: "ಇಮೇಲ್ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಬಳಸಿ",
+      },
     },
     saved: {
       saveButton: "ಉಳಿಸಿ • Save Calculation",
@@ -567,6 +600,23 @@ export const translations: Record<Locale, Translations> = {
         "Supabase Auth keys are not configured in .env.local yet. Use Demo Farmer mode to explore.",
       signUpConfirmNotice:
         "Account created! Check your inbox if email confirmation is enabled, or sign in.",
+      sessionCheckingLabel: "Checking your KisanBhav session...",
+      gateway: {
+        livePill: "LIVE MANDI COMMAND GATEWAY",
+        heroTitle: "See Your True Net Take-Home Before You Load the Truck",
+        heroSubtitle:
+          "Compare nearest vs. highest-paying Karnataka APMCs after transport & hamali deductions in real time.",
+        simTitle: "Profit Reality Check",
+        simQtyBadge: (qty) => `For ${qty} Qtl Load`,
+        nearestLabel: "Nearest Mandi",
+        optimalLabel: "Optimal Net Mandi",
+        modalShort: "Modal",
+        deductionShort: "Logistics",
+        netTakeHomeLabel: "Net Take-Home",
+        extraGainPrefix: "Extra Take-Home:",
+        tickerLabel: "LIVE APMC TICKER",
+        emailToggleLabel: "Use Email & Password",
+      },
     },
     saved: {
       saveButton: "ಉಳಿಸಿ • Save Calculation",

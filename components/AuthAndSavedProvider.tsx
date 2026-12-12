@@ -138,9 +138,13 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
   const closeDrawer = useCallback(() => setIsDrawerOpen(false), []);
 
   const signOut = useCallback(async () => {
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem("kisanbhav_demo_mode");
+    }
     const supabase = getSupabaseClient();
-    if (!supabase) return;
-    await supabase.auth.signOut();
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
     setUser(null);
     setSavedCalculations([]);
     setIsDrawerOpen(false);
