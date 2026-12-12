@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { LayoutGroup, motion } from "framer-motion";
 import {
@@ -995,25 +994,13 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
               )}
             </div>
           </div>
+          {/* Subtle Dataset Attribution Strip */}
+          <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-stone-300/70 pt-5 text-center text-xs text-stone-600 sm:flex-row sm:text-left">
+            <p className="font-semibold text-[#111827]">{t.footer.builtFor}</p>
+            <p>{t.footer.sourceNote}</p>
+          </div>
         </div>
       </section>
-
-      {/* Clean Warm Stone Footer */}
-      <footer className="border-t border-stone-200 bg-[#EFE8DB]">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-5 text-center text-xs text-stone-600 sm:flex-row sm:px-6 sm:text-left sm:text-sm lg:px-8">
-          <div className="flex items-center gap-2.5">
-            <Image
-              src="/images/kisanbhav-logo.png"
-              alt="KisanBhav logo"
-              width={28}
-              height={28}
-              className="h-7 w-7 shrink-0 rounded-full border border-stone-300 object-cover shadow-2xs"
-            />
-            <p className="font-semibold text-[#111827]">{t.footer.builtFor}</p>
-          </div>
-          <p>{t.footer.sourceNote}</p>
-        </div>
-      </footer>
     </div>
   );
 }

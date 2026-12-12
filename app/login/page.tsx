@@ -919,14 +919,12 @@ export default function LoginPage() {
             </p>
 
             {/* Legal Footer Links for Google OAuth Verification */}
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-3 border-t border-stone-200/80 pt-3 text-[11px] font-semibold text-stone-500">
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3 border-t border-stone-200/80 pt-3 text-[11px] font-semibold text-stone-600">
               <Link
                 href="/privacy"
                 className="transition-colors hover:text-amber-700 hover:underline"
               >
-                {locale === "kn"
-                  ? "ಗೌಪ್ಯತಾ ನೀತಿ • Privacy Policy"
-                  : "Privacy Policy • ಗೌಪ್ಯತಾ ನೀತಿ"}
+                Privacy Policy • ಗೌಪ್ಯತಾ ನೀತಿ
               </Link>
               <span aria-hidden="true" className="text-stone-300">
                 •
@@ -935,9 +933,7 @@ export default function LoginPage() {
                 href="/terms"
                 className="transition-colors hover:text-amber-700 hover:underline"
               >
-                {locale === "kn"
-                  ? "ಸೇವಾ ನಿಯಮಗಳು • Terms of Service"
-                  : "Terms of Service • ಸೇವಾ ನಿಯಮಗಳು"}
+                Terms of Service • ಸೇವಾ ನಿಯಮಗಳು
               </Link>
             </div>
           </div>
