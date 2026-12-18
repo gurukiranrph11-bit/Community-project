@@ -248,6 +248,22 @@ export interface Translations {
       savedToast: string;
       signInRequired: string;
     };
+    gpsModal: {
+      title: string;
+      subtitle: string;
+      allowGpsButton: string;
+      locatingButton: string;
+      selectManuallyButton: string;
+      districtPromptLabel: string;
+      confirmDistrictButton: string;
+      savingLocationLabel: string;
+      retryGpsButton: string;
+      dismissAria: string;
+      permissionDeniedError: string;
+      positionUnavailableError: string;
+      timeoutError: string;
+      unsupportedError: string;
+    };
   };
   saved: {
     saveButton: string;
@@ -527,6 +543,27 @@ export const translations: Record<Locale, Translations> = {
         savingLabel: "ಉಳಿಸಲಾಗುತ್ತಿದೆ...",
         savedToast: "ನಿಮ್ಮ ರೈತ ಪ್ರೊಫೈಲ್ ಮತ್ತು ಬೆಳಿಗ್ಗೆ 8:00 ಗಂಟೆಯ ಅಲರ್ಟ್ ಆಯ್ಕೆಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ!",
         signInRequired: "ಪ್ರೊಫೈಲ್ ನಿರ್ವಹಿಸಲು ದಯವಿಟ್ಟು ಲಾಗಿನ್ ಆಗಿ.",
+      },
+      gpsModal: {
+        title: "GPS ಸ್ಥಳ ಅನುಮತಿ ನೀಡಿ • Enable GPS Location",
+        subtitle:
+          "ನಿಮ್ಮ ಹತ್ತಿರದ ಕರ್ನಾಟಕ ಎಪಿಎಂಸಿ ಮಂಡಿಯನ್ನು ಹುಡುಕಲು ಮತ್ತು ಇಂದಿನ ಉತ್ತಮ ದರಗಳನ್ನು ತೋರಿಸಲು ದಯವಿಟ್ಟು ಸ್ಥಳ ಅನುಮತಿ ನೀಡಿ.",
+        allowGpsButton: "GPS ಅನುಮತಿಸಿ ಮತ್ತು ಆನ್ ಮಾಡಿ • Allow & Turn On GPS",
+        locatingButton: "ನಿಮ್ಮ GPS ಸ್ಥಳ ಪಡೆಯಲಾಗುತ್ತಿದೆ...",
+        selectManuallyButton: "ಜಿಲ್ಲೆಯನ್ನು ಕೈಯಾರೆ ಆಯ್ಕೆಮಾಡಿ • Select District Manually",
+        districtPromptLabel: "ನಿಮ್ಮ ಕರ್ನಾಟಕ ಜಿಲ್ಲೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+        confirmDistrictButton: "ಜಿಲ್ಲೆಯನ್ನು ಉಳಿಸಿ ಮತ್ತು ದರ ನೋಡಿ",
+        savingLocationLabel: "ಸ್ಥಳವನ್ನು ಉಳಿಸಲಾಗುತ್ತಿದೆ...",
+        retryGpsButton: "ಮತ್ತೆ GPS ಪ್ರಯತ್ನಿಸಿ",
+        dismissAria: "ಸ್ಥಳ ಕೇಳುವ ಪಾಪ್-ಅಪ್ ಮುಚ್ಚಿ",
+        permissionDeniedError:
+          "ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಸ್ಥಳ ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಬ್ರೌಸರ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ Location ಅನುಮತಿಸಿ ಅಥವಾ ಕೆಳಗೆ ಜಿಲ್ಲೆಯನ್ನು ಕೈಯಾರೆ ಆಯ್ಕೆಮಾಡಿ.",
+        positionUnavailableError:
+          "GPS ಸಿಗ್ನಲ್ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಫೋನ್ ಅಥವಾ ಲ್ಯಾಪ್‌ಟಾಪ್‌ನಲ್ಲಿ GPS / Location Services ಆನ್ ಮಾಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ, ಅಥವಾ ಜಿಲ್ಲೆ ಆಯ್ಕೆಮಾಡಿ.",
+        timeoutError:
+          "GPS ಸ್ಥಳ ಪಡೆಯಲು ಸಮಯ ಮೀರಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಕೆಳಗಿನ ಪಟ್ಟಿಯಿಂದ ಜಿಲ್ಲೆ ಆಯ್ಕೆಮಾಡಿ.",
+        unsupportedError:
+          "ಈ ಬ್ರೌಸರ್ GPS ಸ್ಥಳವನ್ನು ಬೆಂಬಲಿಸುವುದಿಲ್ಲ. ದಯವಿಟ್ಟು ಕೆಳಗೆ ನಿಮ್ಮ ಜಿಲ್ಲೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
       },
     },
     saved: {
@@ -845,6 +882,27 @@ export const translations: Record<Locale, Translations> = {
         savingLabel: "Saving preferences...",
         savedToast: "Profile and 8:00 AM daily alert preferences saved!",
         signInRequired: "Please sign in to manage your farmer profile.",
+      },
+      gpsModal: {
+        title: "Enable GPS Location",
+        subtitle:
+          "Allow location access so KisanBhav can find your nearest Karnataka APMC mandi and show today's best prices.",
+        allowGpsButton: "Allow & Turn On GPS",
+        locatingButton: "Detecting your GPS location...",
+        selectManuallyButton: "Select District Manually",
+        districtPromptLabel: "Choose Your Karnataka District",
+        confirmDistrictButton: "Save District & Show Prices",
+        savingLocationLabel: "Saving location...",
+        retryGpsButton: "Retry GPS",
+        dismissAria: "Close GPS location modal",
+        permissionDeniedError:
+          "Location access was denied. Please allow Location in your browser settings, or select your Karnataka district manually below.",
+        positionUnavailableError:
+          "Your position is currently unavailable. Please turn on GPS / Location Services on your phone or laptop and retry, or select a district manually.",
+        timeoutError:
+          "GPS request timed out. Tap Retry GPS or select your Karnataka district manually below.",
+        unsupportedError:
+          "Geolocation is not supported in this browser. Please select your Karnataka district manually below.",
       },
     },
     saved: {

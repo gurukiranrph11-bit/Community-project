@@ -425,7 +425,7 @@ export default function LoginPage() {
 
     setIsVerifyingOtp(true);
     try {
-      const { data, error } = await supabase.auth.verifyOtp({
+      const { error } = await supabase.auth.verifyOtp({
         phone: `+91${phoneDigits}`,
         token: otpToken,
         type: "sms",
@@ -438,9 +438,16 @@ export default function LoginPage() {
 
       if (typeof window !== "undefined") {
         window.sessionStorage.removeItem("kisanbhav_demo_mode");
+        window.sessionStorage.setItem("kisanbhav_just_logged_in", "1");
       }
 
-      const target = await getNextRoute(data.user?.id);
+      const params =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search)
+          : null;
+      const requestedNext = params?.get("next");
+      const target =
+        requestedNext && requestedNext.startsWith("/") ? requestedNext : "/";
       router.push(target);
       router.refresh();
     } finally {

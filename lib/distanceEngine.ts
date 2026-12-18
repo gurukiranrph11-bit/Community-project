@@ -1,4 +1,9 @@
-import { APMC_COORDINATES_MAP } from "@/data/apmcCoordinates";
+import { APMC_COORDINATES, APMC_COORDINATES_MAP } from "@/data/apmcCoordinates";
+import {
+  KARNATAKA_DISTRICTS,
+  type KarnatakaDistrict,
+  type KarnatakaTaluk,
+} from "@/data/karnatakaLocations";
 
 export const HAVERSINE_ROAD_FACTOR = 1.25;
 export const UNMAPPED_APMC_FALLBACK_KM = 95;
@@ -42,6 +47,49 @@ export function haversineKm(
       Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return earthRadiusKm * c;
+}
+
+/**
+ * Finds the closest Karnataka district and taluk for given GPS coordinates.
+ */
+export function findNearestKarnatakaDistrict(
+  lat: number,
+  lon: number
+): { district: KarnatakaDistrict; taluk: KarnatakaTaluk } {
+  let bestDistrict = KARNATAKA_DISTRICTS[0];
+  let bestTaluk = bestDistrict.taluks[0];
+  let minDistance = Number.POSITIVE_INFINITY;
+
+  for (const district of KARNATAKA_DISTRICTS) {
+    for (const taluk of district.taluks) {
+      const dist = haversineKm(lat, lon, taluk.lat, taluk.lon);
+      if (dist < minDistance) {
+        minDistance = dist;
+        bestDistrict = district;
+        bestTaluk = taluk;
+      }
+    }
+  }
+
+  return { district: bestDistrict, taluk: bestTaluk };
+}
+
+/**
+ * Finds the closest Karnataka APMC yard to given coordinates.
+ */
+export function findNearestApmcMarket(lat: number, lon: number) {
+  let nearest = APMC_COORDINATES[0];
+  let minDistance = Number.POSITIVE_INFINITY;
+
+  for (const apmc of APMC_COORDINATES) {
+    const dist = haversineKm(lat, lon, apmc.lat, apmc.lon);
+    if (dist < minDistance) {
+      minDistance = dist;
+      nearest = apmc;
+    }
+  }
+
+  return nearest;
 }
 
 /**

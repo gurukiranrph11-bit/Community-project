@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useAuthAndSaved } from "@/components/AuthAndSavedProvider";
 import { GlassShatterButton } from "@/components/GlassShatterButton";
+import { GpsPermissionModal } from "@/components/GpsPermissionModal";
 import { useLanguage } from "@/components/LanguageProvider";
 import { OriginDestinationPanel } from "@/components/OriginDestinationPanel";
 import { PinnedScrollHero } from "@/components/PinnedScrollHero";
@@ -38,6 +39,7 @@ import {
   fetchRoadDistancesFromOrigin,
   type OriginLocation,
 } from "@/lib/distanceEngine";
+import { upsertFarmerProfile } from "@/lib/farmer-profile";
 import type { SavedCalculation } from "@/lib/saved-calculations";
 import {
   formatArrivalDate,
@@ -81,8 +83,15 @@ function getCropIcon(kind: CropIconKind) {
 
 export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   const { locale, t } = useLanguage();
-  const { user, farmerProfile, saveCalculation, registerLoadHandler } =
-    useAuthAndSaved();
+  const {
+    user,
+    authLoading,
+    farmerProfile,
+    isLoadingProfile,
+    setFarmerProfileState,
+    saveCalculation,
+    registerLoadHandler,
+  } = useAuthAndSaved();
 
   const [rows, setRows] = useState<MandiPriceRow[]>(initialRows);
   const [commodities, setCommodities] = useState<string[]>(() =>
@@ -105,6 +114,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     source: "manual",
   });
   const [hasManualOrigin, setHasManualOrigin] = useState<boolean>(false);
+  const [isGpsModalOpen, setIsGpsModalOpen] = useState<boolean>(false);
   const [todayIso, setTodayIso] = useState<string>("");
   const [marketDistances, setMarketDistances] = useState<
     Record<string, number>
@@ -406,30 +416,159 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     return () => window.cancelAnimationFrame(raf);
   }, []);
 
-  // Apply authenticated farmer's saved preferred_district as default origin until manually changed
+  // Apply authenticated farmer's saved preferred_district / localStorage origin,
+  // or trigger the post-login GPS permission modal when neither exists yet.
   useEffect(() => {
-    if (!farmerProfile?.preferred_district || hasManualOrigin) return;
-    const match = KARNATAKA_DISTRICTS.find(
-      (d) =>
-        d.nameEn.toLowerCase() ===
-        farmerProfile.preferred_district?.toLowerCase()
-    );
-    const taluk = match?.taluks[0];
-    if (!match || !taluk) return;
+    if (authLoading || isLoadingProfile || !user) return;
+
+    const resolvedKey = `kisanbhav_gps_prompt_resolved_${user.id}`;
+    const savedOriginKey = `kisanbhav_saved_origin_${user.id}`;
 
     const raf = window.requestAnimationFrame(() => {
-      setOrigin({
-        labelEn: `${taluk.nameEn}, ${match.nameEn}`,
-        labelKn: `${taluk.nameKn}, ${match.nameKn}`,
-        districtEn: match.nameEn,
-        districtKn: match.nameKn,
-        lat: taluk.lat,
-        lon: taluk.lon,
-        source: "manual",
-      });
+      const savedOriginRaw = window.localStorage.getItem(savedOriginKey);
+      const hasResolvedFlag = window.localStorage.getItem(resolvedKey) === "true";
+
+      window.sessionStorage.removeItem("kisanbhav_just_logged_in");
+
+      if (!hasManualOrigin && savedOriginRaw) {
+        try {
+          const parsed = JSON.parse(savedOriginRaw) as OriginLocation;
+          if (
+            parsed &&
+            typeof parsed.lat === "number" &&
+            typeof parsed.lon === "number"
+          ) {
+            setOrigin(parsed);
+            return;
+          }
+        } catch {
+          // Ignore malformed localStorage cache
+        }
+      }
+
+      if (!hasManualOrigin && farmerProfile?.preferred_district) {
+        const match = KARNATAKA_DISTRICTS.find(
+          (d) =>
+            d.nameEn.toLowerCase() ===
+            farmerProfile.preferred_district?.toLowerCase()
+        );
+        const taluk = match?.taluks[0];
+        if (match && taluk) {
+          setOrigin({
+            labelEn: `${taluk.nameEn}, ${match.nameEn}`,
+            labelKn: `${taluk.nameKn}, ${match.nameKn}`,
+            districtEn: match.nameEn,
+            districtKn: match.nameKn,
+            lat: taluk.lat,
+            lon: taluk.lon,
+            source: "manual",
+          });
+          return;
+        }
+      }
+
+      if (!farmerProfile?.preferred_district && !hasResolvedFlag && !savedOriginRaw) {
+        setIsGpsModalOpen(true);
+      }
     });
+
     return () => window.cancelAnimationFrame(raf);
-  }, [farmerProfile?.preferred_district, hasManualOrigin]);
+  }, [authLoading, isLoadingProfile, user, farmerProfile, hasManualOrigin]);
+
+  const persistResolvedOrigin = useCallback(
+    (nextOrigin: OriginLocation) => {
+      if (!user || typeof window === "undefined") return;
+      window.localStorage.setItem(
+        `kisanbhav_gps_prompt_resolved_${user.id}`,
+        "true"
+      );
+      window.localStorage.setItem(
+        `kisanbhav_saved_origin_${user.id}`,
+        JSON.stringify(nextOrigin)
+      );
+    },
+    [user]
+  );
+
+  const handleGpsModalClose = useCallback(() => {
+    if (user && typeof window !== "undefined") {
+      window.localStorage.setItem(
+        `kisanbhav_gps_prompt_resolved_${user.id}`,
+        "true"
+      );
+    }
+    setIsGpsModalOpen(false);
+  }, [user]);
+
+  const handleGpsModalConfirm = useCallback(
+    async ({
+      origin: nextOrigin,
+      districtNameEn,
+    }: {
+      origin: OriginLocation;
+      districtNameEn: string;
+    }) => {
+      setHasManualOrigin(true);
+      setOrigin(nextOrigin);
+      setCustomDistances({});
+      setSaveStatus("idle");
+      persistResolvedOrigin(nextOrigin);
+      setIsGpsModalOpen(false);
+
+      // Refresh displayed mandi prices from Supabase after setting farmer origin
+      const [summary, liveCropRows] = await Promise.all([
+        fetchDistinctCommoditiesFromSupabase(),
+        fetchCropRowsFromSupabase(selectedCrop),
+      ]);
+      if (summary) {
+        setCommodities(summary.commodities);
+        if (summary.maxArrivalDate) setGlobalMaxDate(summary.maxArrivalDate);
+        if (summary.districtCount > 0 && summary.marketCount > 0) {
+          setCoverageCounts({
+            districtCount: summary.districtCount,
+            marketCount: summary.marketCount,
+          });
+        }
+      }
+      if (liveCropRows && liveCropRows.length > 0) {
+        setRows((prev) => [
+          ...prev.filter((r) => r.commodity !== selectedCrop),
+          ...liveCropRows,
+        ]);
+      }
+
+      if (user) {
+        const { data } = await upsertFarmerProfile({
+          id: user.id,
+          phone: user.phone ?? farmerProfile?.phone ?? null,
+          email: user.email ?? farmerProfile?.email ?? null,
+          full_name:
+            farmerProfile?.full_name ??
+            (user.user_metadata?.full_name as string | undefined) ??
+            null,
+          preferred_district: districtNameEn,
+          preferred_commodities:
+            farmerProfile?.preferred_commodities &&
+            farmerProfile.preferred_commodities.length > 0
+              ? farmerProfile.preferred_commodities
+              : ["Rice", "Tomato", "Copra"],
+          daily_alerts_enabled: farmerProfile?.daily_alerts_enabled ?? true,
+          preferred_language: farmerProfile?.preferred_language ?? locale,
+        });
+        if (data) {
+          setFarmerProfileState(data);
+        }
+      }
+    },
+    [
+      farmerProfile,
+      locale,
+      persistResolvedOrigin,
+      selectedCrop,
+      setFarmerProfileState,
+      user,
+    ]
+  );
 
   const latestSyncedDate = globalMaxDate ?? activeCropLatestDate;
   const isGlobalFreshToday = Boolean(todayIso && latestSyncedDate === todayIso);
@@ -438,6 +577,12 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
 
   return (
     <div className="flex flex-1 flex-col bg-[#F7F2EA] text-[#111827]">
+      <GpsPermissionModal
+        isOpen={isGpsModalOpen}
+        onClose={handleGpsModalClose}
+        onConfirmLocation={handleGpsModalConfirm}
+      />
+
       {/* 1. Mossline-style Pinned Scroll Fly-in Hero (#story, 360vh) */}
       <PinnedScrollHero
         bestMandi={bestMandi}
@@ -568,6 +713,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
               setOrigin(nextOrigin);
               setCustomDistances({});
               setSaveStatus("idle");
+              persistResolvedOrigin(nextOrigin);
             }}
             distanceEngine={distanceEngine}
             isCalculatingDistances={isCalculatingDistances}
