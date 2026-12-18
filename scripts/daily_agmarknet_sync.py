@@ -276,7 +276,14 @@ def main() -> None:
             f"Missing required environment variable(s): {', '.join(missing)}"
         )
 
-    raw_records, fetch_ok = fetch_all_karnataka_records(api_key)
+    try:
+        raw_records, fetch_ok = fetch_all_karnataka_records(api_key)
+    except requests.exceptions.RequestException as exc:
+        print(
+            f"Warning: api.data.gov.in unreachable — keeping existing mandi_prices ({exc})"
+        )
+        return
+
     if not fetch_ok and not raw_records:
         print(
             "Sync Summary: api.data.gov.in unreachable — keeping existing mandi_prices "
