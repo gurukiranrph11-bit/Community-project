@@ -4,6 +4,7 @@
 create table if not exists public.farmer_profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   phone text unique,
+  email text,
   full_name text,
   preferred_district text,
   preferred_commodities text[] not null default '{}',

@@ -235,6 +235,8 @@ export interface Translations {
       fullNameLabel: string;
       fullNamePlaceholder: string;
       phoneLabel: string;
+      emailLabel: string;
+      emailPlaceholder: string;
       preferredDistrictLabel: string;
       dailyAlertsTitle: string;
       dailyAlertsSubtitle: string;
@@ -513,6 +515,8 @@ export const translations: Record<Locale, Translations> = {
         fullNameLabel: "ರೈತರ ಹೆಸರು",
         fullNamePlaceholder: "ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರು",
         phoneLabel: "ನೋಂದಾಯಿತ ಮೊಬೈಲ್ / ಖಾತೆ",
+        emailLabel: "ದೈನಂದಿನ ಅಲರ್ಟ್ ಇಮೇಲ್ (ಐಚ್ಛಿಕ)",
+        emailPlaceholder: "farmer@example.com",
         preferredDistrictLabel: "ತವರು ಜಿಲ್ಲೆ (ಡೀಫಾಲ್ಟ್ ಮೂಲ ಸ್ಥಳ)",
         dailyAlertsTitle: "ಪ್ರತಿದಿನ ಬೆಳಿಗ್ಗೆ 8:00 ಗಂಟೆಗೆ ದರ ಮಾಹಿತಿ • Daily 8:00 AM Price Alerts",
         dailyAlertsSubtitle: "AGMARKNET ದರ ಅಪ್‌ಡೇಟ್ ಆದ ತಕ್ಷಣ ನಿಮ್ಮ ಜಿಲ್ಲೆ ಮತ್ತು ಬೆಳೆಗಳ ನಿವ್ವಳ ಲಾಭದ ಮಾಹಿತಿ ಪಡೆಯಿರಿ",
@@ -829,6 +833,8 @@ export const translations: Record<Locale, Translations> = {
         fullNameLabel: "Farmer Full Name",
         fullNamePlaceholder: "Enter your full name",
         phoneLabel: "Registered Mobile / Account",
+        emailLabel: "Email for Daily Alerts (Optional)",
+        emailPlaceholder: "farmer@example.com",
         preferredDistrictLabel: "Home District (Default Origin)",
         dailyAlertsTitle: "Daily 8:00 AM Price Alerts / ಪ್ರತಿದಿನ ಬೆಳಿಗ್ಗೆ 8:00 ಗಂಟೆಗೆ ದರ ಮಾಹಿತಿ",
         dailyAlertsSubtitle: "Receive morning net-profit APMC summaries after the 8:00 AM IST AGMARKNET sync",

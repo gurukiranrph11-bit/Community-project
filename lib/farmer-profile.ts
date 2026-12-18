@@ -22,6 +22,7 @@ export const ALL_16_COMMODITIES: string[] = [
 export interface FarmerProfile {
   id: string;
   phone: string | null;
+  email: string | null;
   full_name: string | null;
   preferred_district: string | null;
   preferred_commodities: string[];
@@ -33,6 +34,7 @@ export interface FarmerProfile {
 export interface FarmerProfileUpsertInput {
   id: string;
   phone?: string | null;
+  email?: string | null;
   full_name?: string | null;
   preferred_district?: string | null;
   preferred_commodities: string[];
@@ -81,6 +83,7 @@ export async function upsertFarmerProfile(
   const payload = {
     id: input.id,
     phone: input.phone?.trim() || null,
+    email: input.email?.trim() || null,
     full_name: input.full_name?.trim() || null,
     preferred_district: input.preferred_district?.trim() || null,
     preferred_commodities: input.preferred_commodities,

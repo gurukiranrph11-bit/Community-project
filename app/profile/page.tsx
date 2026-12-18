@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   Globe,
   Loader2,
+  Mail,
   MapPin,
   Phone,
   Sprout,
@@ -45,6 +46,9 @@ function ProfileEditor({ user, initialProfile, onSaved }: ProfileEditorProps) {
       (user.user_metadata?.full_name as string | undefined) ??
       (user.user_metadata?.name as string | undefined) ??
       ""
+  );
+  const [alertEmail, setAlertEmail] = useState<string>(
+    initialProfile?.email ?? user.email ?? ""
   );
   const [preferredDistrict, setPreferredDistrict] = useState<string>(
     initialProfile?.preferred_district ??
@@ -87,6 +91,7 @@ function ProfileEditor({ user, initialProfile, onSaved }: ProfileEditorProps) {
       const { data, error } = await upsertFarmerProfile({
         id: user.id,
         phone: user.phone ?? initialProfile?.phone ?? null,
+        email: alertEmail || user.email || initialProfile?.email || null,
         full_name: fullName,
         preferred_district: preferredDistrict,
         preferred_commodities: selectedCommodities,
@@ -214,8 +219,8 @@ function ProfileEditor({ user, initialProfile, onSaved }: ProfileEditorProps) {
         </button>
       </div>
 
-      {/* Name, Home District, Language */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {/* Name, Email, Home District */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="space-y-1.5">
           <label
             htmlFor="profile-fullname"
@@ -234,6 +239,29 @@ function ProfileEditor({ user, initialProfile, onSaved }: ProfileEditorProps) {
                 setFullName(e.target.value);
               }}
               placeholder={t.auth.profile.fullNamePlaceholder}
+              className="w-full rounded-xl border border-stone-200 bg-[#F7F2EA]/70 py-3 pl-10 pr-4 text-sm font-semibold text-slate-900 placeholder:text-stone-400 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="profile-email"
+            className="block text-xs font-bold text-slate-700 sm:text-sm"
+          >
+            {t.auth.profile.emailLabel}
+          </label>
+          <div className="relative">
+            <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-600" />
+            <input
+              id="profile-email"
+              type="email"
+              value={alertEmail}
+              onChange={(e) => {
+                setSavedBanner(false);
+                setAlertEmail(e.target.value);
+              }}
+              placeholder={t.auth.profile.emailPlaceholder}
               className="w-full rounded-xl border border-stone-200 bg-[#F7F2EA]/70 py-3 pl-10 pr-4 text-sm font-semibold text-slate-900 placeholder:text-stone-400 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/30"
             />
           </div>
