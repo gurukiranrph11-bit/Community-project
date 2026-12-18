@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,17 @@ DATA_GOV_ENDPOINT = (
 )
 PAGE_LIMIT = 1000
 BATCH_SIZE = 200
+REQUEST_TIMEOUT_SECONDS = 60
+MAX_RETRIES = 3
+RETRY_BACKOFF_SECONDS = 5
+REQUEST_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/120.0.0.0 Safari/537.36 KisanBhavSync/1.0"
+    ),
+    "Accept": "application/json",
+}
 
 # Canonical 16 crops supported across KisanBhav UI & historical dataset
 TARGET_COMMODITIES: set[str] = {
@@ -138,22 +150,50 @@ def _normalize_market_name(raw: Any) -> str:
     return f"{text} APMC"
 
 
-def fetch_all_karnataka_records(api_key: str) -> list[dict[str, Any]]:
+def _fetch_page_with_retries(
+    api_key: str, offset: int
+) -> dict[str, Any] | None:
+    """Fetches one paginated page from data.gov.in with 60s timeout and 3 retries."""
+    params = {
+        "api-key": api_key,
+        "format": "json",
+        "limit": PAGE_LIMIT,
+        "offset": offset,
+        "filters[state]": "Karnataka",
+    }
+
+    for attempt in range(1, MAX_RETRIES + 1):
+        try:
+            response = requests.get(
+                DATA_GOV_ENDPOINT,
+                params=params,
+                headers=REQUEST_HEADERS,
+                timeout=REQUEST_TIMEOUT_SECONDS,
+            )
+            response.raise_for_status()
+            return response.json()
+        except (requests.exceptions.Timeout, requests.exceptions.RequestException, ValueError) as exc:
+            print(
+                f"Attempt {attempt}/{MAX_RETRIES} failed at offset={offset}: {exc}"
+            )
+            if attempt < MAX_RETRIES:
+                time.sleep(RETRY_BACKOFF_SECONDS)
+
+    print(
+        "Warning: api.data.gov.in unreachable after 3 attempts — keeping existing mandi_prices."
+    )
+    return None
+
+
+def fetch_all_karnataka_records(api_key: str) -> tuple[list[dict[str, Any]], bool]:
     """Paginates through data.gov.in AGMARKNET records for all of Karnataka."""
     all_records: list[dict[str, Any]] = []
     offset = 0
 
     while True:
-        params = {
-            "api-key": api_key,
-            "format": "json",
-            "limit": PAGE_LIMIT,
-            "offset": offset,
-            "filters[state]": "Karnataka",
-        }
-        response = requests.get(DATA_GOV_ENDPOINT, params=params, timeout=30)
-        response.raise_for_status()
-        payload = response.json()
+        payload = _fetch_page_with_retries(api_key, offset)
+        if payload is None:
+            return all_records, False
 
         batch = payload.get("records") or []
         if not isinstance(batch, list) or not batch:
@@ -164,7 +204,7 @@ def fetch_all_karnataka_records(api_key: str) -> list[dict[str, Any]]:
             break
         offset += PAGE_LIMIT
 
-    return all_records
+    return all_records, True
 
 
 def normalize_records(raw_records: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -236,7 +276,14 @@ def main() -> None:
             f"Missing required environment variable(s): {', '.join(missing)}"
         )
 
-    raw_records = fetch_all_karnataka_records(api_key)
+    raw_records, fetch_ok = fetch_all_karnataka_records(api_key)
+    if not fetch_ok and not raw_records:
+        print(
+            "Sync Summary: api.data.gov.in unreachable — keeping existing mandi_prices "
+            "and exiting cleanly (code 0) so downstream daily alerts still run."
+        )
+        return
+
     normalized = normalize_records(raw_records)
 
     unique_districts = sorted({r["district"] for r in normalized})
