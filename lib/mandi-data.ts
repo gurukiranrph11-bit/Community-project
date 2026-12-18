@@ -22,6 +22,11 @@ export interface RankedMandiResult {
   maxPrice: number;
   modalPrice: number;
   distanceKm: number;
+  isCustomDistance: boolean;
+  grossRevenue: number;
+  transportTotal: number;
+  hamaliTotal: number;
+  totalDeductions: number;
   transportPerQtl: number;
   hamaliPerQtl: number;
   deductionPerQtl: number;
@@ -53,7 +58,7 @@ export const MARKET_DISTANCES_KM: Record<string, number> = {
 };
 
 export const DEFAULT_FALLBACK_DISTANCE_KM = 95;
-export const DEFAULT_RATE_PER_KM = 0.3;
+export const DEFAULT_RATE_PER_KM = 15;
 export const DEFAULT_HAMALI_PER_QTL = 25;
 export const DEFAULT_QUANTITY_QTL = 10;
 export const FRESHNESS_WINDOW_DAYS = 10;
@@ -229,13 +234,50 @@ export function getMaxArrivalDate(rows: MandiPriceRow[]): string | null {
 }
 
 /**
+ * Returns today's date in IST (YYYY-MM-DD) for daily freshness comparisons.
+ */
+export function getTodayIsoIST(): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+/**
+ * Counts distinct Karnataka districts and APMC markets across rows.
+ */
+export function getDatasetCoverageCounts(rows: MandiPriceRow[]): {
+  districtCount: number;
+  marketCount: number;
+} {
+  const districts = new Set<string>();
+  const markets = new Set<string>();
+  for (const r of rows) {
+    if (r.district) districts.add(r.district);
+    if (r.market) markets.add(r.market);
+  }
+  return {
+    districtCount: districts.size,
+    marketCount: markets.size,
+  };
+}
+
+/**
  * Queries Supabase `mandi_prices` across paginated 1,000-row chunks (bypassing
  * PostgREST's default 1,000-row limit) to return ALL distinct commodity names,
- * global latest arrival date, and optional `mandi_distances` overrides.
+ * global latest arrival date, total district/APMC counts, and optional `mandi_distances`.
  */
 export async function fetchDistinctCommoditiesFromSupabase(): Promise<{
   commodities: string[];
   maxArrivalDate: string | null;
+  districtCount: number;
+  marketCount: number;
   distances: Record<string, number>;
 } | null> {
   const supabase = getSupabaseClient();
@@ -243,13 +285,15 @@ export async function fetchDistinctCommoditiesFromSupabase(): Promise<{
 
   try {
     const commoditySet = new Set<string>();
+    const districtSet = new Set<string>();
+    const marketSet = new Set<string>();
     let maxDate = "";
     let offset = 0;
 
     while (true) {
       const { data, error } = await supabase
         .from("mandi_prices")
-        .select("commodity, arrival_date")
+        .select("commodity, arrival_date, district, market")
         .range(offset, offset + SUPABASE_PAGE_SIZE - 1);
 
       if (error || !data) {
@@ -264,7 +308,14 @@ export async function fetchDistinctCommoditiesFromSupabase(): Promise<{
         const arrivalDate = toIsoDate(
           item.arrival_date ?? item["Arrival Date"]
         );
+        const district = String(
+          item.district ?? item["District"] ?? ""
+        ).trim();
+        const market = String(item.market ?? item["Market"] ?? "").trim();
+
         if (commodity) commoditySet.add(commodity);
+        if (district) districtSet.add(district);
+        if (market) marketSet.add(market);
         if (arrivalDate > maxDate) maxDate = arrivalDate;
       }
 
@@ -298,6 +349,8 @@ export async function fetchDistinctCommoditiesFromSupabase(): Promise<{
     return {
       commodities,
       maxArrivalDate: maxDate || null,
+      districtCount: districtSet.size,
+      marketCount: marketSet.size,
       distances,
     };
   } catch {
@@ -363,6 +416,7 @@ export function rankMandisByNetProfit(params: {
   hamaliPerQtl: number;
   globalMaxDate?: string | null;
   marketDistances?: Record<string, number>;
+  customDistances?: Record<string, number>;
 }): RankedMandiResult[] {
   const {
     rows,
@@ -373,6 +427,7 @@ export function rankMandisByNetProfit(params: {
     hamaliPerQtl,
     globalMaxDate,
     marketDistances = MARKET_DISTANCES_KM,
+    customDistances = {},
   } = params;
 
   const cropRows = rows.filter((r) => r.commodity === crop);
@@ -414,14 +469,21 @@ export function rankMandisByNetProfit(params: {
   const safeHamali = Math.max(0, hamaliPerQtl);
 
   const computed = Array.from(latestByMarket.values()).map((row) => {
-    const distanceKm =
-      marketDistances[row.market] ?? DEFAULT_FALLBACK_DISTANCE_KM;
-    const transportPerQtl = distanceKm * safeRate;
-    const deductionPerQtl = Math.round(transportPerQtl + safeHamali);
-    const netPerQtl = Math.round(
-      row.modalPrice - (transportPerQtl + safeHamali)
-    );
-    const totalNet = netPerQtl * safeQty;
+    const customKm = customDistances[row.market];
+    const hasCustom =
+      typeof customKm === "number" && Number.isFinite(customKm) && customKm >= 0;
+    const distanceKm = hasCustom
+      ? customKm
+      : (marketDistances[row.market] ?? DEFAULT_FALLBACK_DISTANCE_KM);
+
+    const grossRevenue = Math.round(row.modalPrice * safeQty);
+    const transportTotal = Math.round(distanceKm * safeRate);
+    const hamaliTotal = Math.round(safeQty * safeHamali);
+    const totalDeductions = transportTotal + hamaliTotal;
+    const totalNet = grossRevenue - totalDeductions;
+    const netPerQtl = Math.round(totalNet / safeQty);
+    const deductionPerQtl = Math.round(totalDeductions / safeQty);
+    const transportPerQtl = transportTotal / safeQty;
 
     return {
       rank: 0,
@@ -434,6 +496,11 @@ export function rankMandisByNetProfit(params: {
       maxPrice: row.maxPrice,
       modalPrice: row.modalPrice,
       distanceKm,
+      isCustomDistance: hasCustom,
+      grossRevenue,
+      transportTotal,
+      hamaliTotal,
+      totalDeductions,
       transportPerQtl,
       hamaliPerQtl: safeHamali,
       deductionPerQtl,
@@ -443,7 +510,7 @@ export function rankMandisByNetProfit(params: {
   });
 
   computed.sort(
-    (a, b) => b.netPerQtl - a.netPerQtl || a.distanceKm - b.distanceKm
+    (a, b) => b.totalNet - a.totalNet || a.distanceKm - b.distanceKm
   );
 
   return computed.map((item, idx) => ({

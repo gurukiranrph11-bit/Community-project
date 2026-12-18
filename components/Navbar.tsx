@@ -4,16 +4,30 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Bookmark, LogIn, LogOut, MapPin, UserCheck } from "lucide-react";
+import {
+  Bookmark,
+  LogIn,
+  LogOut,
+  MapPin,
+  Phone,
+  UserCheck,
+} from "lucide-react";
 import { useAuthAndSaved } from "@/components/AuthAndSavedProvider";
 import { useLanguage } from "@/components/LanguageProvider";
+import { maskIndianPhone } from "@/lib/farmer-profile";
 
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { locale, setLocale, t } = useLanguage();
-  const { user, authLoading, savedCalculations, openDrawer, signOut } =
-    useAuthAndSaved();
+  const {
+    user,
+    authLoading,
+    farmerProfile,
+    savedCalculations,
+    openDrawer,
+    signOut,
+  } = useAuthAndSaved();
 
   // Login page provides its own centered emblem and top-right toggle
   if (pathname === "/login") {
@@ -25,14 +39,19 @@ export function Navbar() {
       window.sessionStorage.removeItem("kisanbhav_demo_mode");
     }
     await signOut();
-    router.replace("/login");
+    if (pathname === "/profile") {
+      router.replace("/login");
+    }
   };
 
+  const maskedPhone = maskIndianPhone(user?.phone || farmerProfile?.phone);
   const displayIdentity =
+    maskedPhone ||
+    farmerProfile?.full_name ||
     (user?.user_metadata?.full_name as string | undefined) ||
     (user?.user_metadata?.name as string | undefined) ||
     user?.email ||
-    "";
+    t.auth.profile.navBadge;
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border bg-cream/95 backdrop-blur-md shadow-[0_2px_10px_rgba(27,94,32,0.06)]">
@@ -71,17 +90,30 @@ export function Navbar() {
           </div>
         </Link>
 
-        {/* Right: Auth / Saved Controls + Prominent Language Pill Toggle */}
+        {/* Right: Liquid-Glass Auth / Profile Controls + Prominent Language Pill Toggle */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
           {!authLoading &&
             (user ? (
               <>
-                {displayIdentity && (
-                  <span className="hidden max-w-[160px] items-center gap-1.5 truncate rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 md:inline-flex">
+                <Link
+                  href="/profile"
+                  className="inline-flex max-w-[180px] items-center gap-1.5 truncate rounded-full border border-amber-300/70 bg-white/85 px-2.5 py-1.5 text-xs font-bold text-slate-900 shadow-2xs backdrop-blur-md transition-colors hover:border-amber-400 hover:bg-amber-50 sm:px-3.5 sm:text-sm"
+                >
+                  {maskedPhone ? (
+                    <Phone className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                  ) : (
                     <UserCheck className="h-3.5 w-3.5 shrink-0 text-teal-600" />
-                    <span className="truncate">{displayIdentity}</span>
+                  )}
+                  <span className="truncate tabular-nums">
+                    {displayIdentity}
                   </span>
-                )}
+                  {farmerProfile?.daily_alerts_enabled && (
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 shrink-0 rounded-full bg-emerald-500"
+                    />
+                  )}
+                </Link>
 
                 <button
                   type="button"
@@ -97,7 +129,7 @@ export function Navbar() {
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 sm:px-3 sm:text-sm"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-stone-200 bg-white/90 px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs backdrop-blur-md transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 sm:px-3 sm:text-sm"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">
@@ -108,7 +140,7 @@ export function Navbar() {
             ) : (
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-950 shadow-2xs transition-colors hover:bg-amber-100 sm:px-4 sm:text-sm"
+                className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-white/85 px-3 py-1.5 text-xs font-extrabold text-amber-950 shadow-2xs backdrop-blur-md transition-colors hover:bg-amber-50 sm:px-4 sm:text-sm"
               >
                 <LogIn className="h-3.5 w-3.5 text-amber-700" />
                 <span className="whitespace-nowrap">

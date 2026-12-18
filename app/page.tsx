@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { AuthEntryGuard } from "@/components/AuthEntryGuard";
+import { KisanBhavWorkspace } from "@/components/KisanBhavWorkspace";
 import { loadMandiDataFromCsv } from "@/lib/csv-loader";
 
 export default function Home() {
@@ -9,7 +9,7 @@ export default function Home() {
   return (
     <div className="flex min-h-[calc(100vh-72px)] flex-col">
       <div className="flex-1">
-        <AuthEntryGuard initialRows={initialRows} />
+        <KisanBhavWorkspace initialRows={initialRows} />
       </div>
 
       {/* Publicly Rendered Bilingual Footer for Users & Google OAuth Verification */}

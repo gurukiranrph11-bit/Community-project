@@ -69,6 +69,36 @@ export interface Translations {
     extraVsMandya: (amountFormatted: string) => string;
     extraVsNext: (amountFormatted: string, marketName: string) => string;
   };
+  routing: {
+    fromBadge: string;
+    fromTitle: string;
+    gpsButton: string;
+    gpsLocating: string;
+    gpsSourceTag: string;
+    manualSourceTag: string;
+    searchPlaceholder: string;
+    noSearchMatches: string;
+    districtLabel: string;
+    talukLabel: string;
+    osrmActiveLabel: string;
+    haversineFallbackLabel: string;
+    calculatingDistances: string;
+    gpsUnsupportedError: string;
+    gpsPermissionDeniedError: string;
+    gpsUnavailableError: string;
+    gpsTimeoutError: string;
+    gpsOfflineGeocodeNote: string;
+    toBadge: string;
+    autoLockedTag: string;
+    grossRevenueLabel: string;
+    transportDeductionLabel: string;
+    hamaliDeductionLabel: string;
+    netTakeHomeLabel: string;
+    runnerUpsTitle: string;
+    customDistanceLabel: string;
+    resetDistanceAria: string;
+    customDistanceBadge: string;
+  };
   controls: {
     heading: string;
     selectCropLabel: string;
@@ -118,6 +148,9 @@ export interface Translations {
     varietyTagPrefix: string;
     freshnessNote: string;
     emptyState: string;
+    updatedTodayBadge: string;
+    ratesAsOfBadge: (isoDate: string) => string;
+    syncStatusPill: (dateLabel: string, districts: number, markets: number) => string;
   };
   footer: {
     builtFor: string;
@@ -172,6 +205,46 @@ export interface Translations {
       extraGainPrefix: string;
       tickerLabel: string;
       emailToggleLabel: string;
+    };
+    otp: {
+      phoneTab: string;
+      emailTab: string;
+      phoneLabel: string;
+      phonePlaceholder: string;
+      phoneValidationHint: string;
+      sendOtpButton: string;
+      sendingOtpLabel: string;
+      otpSentTitle: (maskedPhone: string) => string;
+      otpInputLabel: string;
+      verifyOtpButton: string;
+      verifyingOtpLabel: string;
+      resendIn: (seconds: number) => string;
+      resendOtpButton: string;
+      changePhoneButton: string;
+      invalidPhoneError: string;
+      incompleteOtpError: string;
+      invalidOtpError: string;
+      expiredOtpError: string;
+      rateLimitError: string;
+    };
+    profile: {
+      navBadge: string;
+      pageTitle: string;
+      pageSubtitle: string;
+      backToCalculator: string;
+      fullNameLabel: string;
+      fullNamePlaceholder: string;
+      phoneLabel: string;
+      preferredDistrictLabel: string;
+      dailyAlertsTitle: string;
+      dailyAlertsSubtitle: string;
+      preferredLangLabel: string;
+      trackedCropsLabel: string;
+      trackedCropsHint: string;
+      saveButton: string;
+      savingLabel: string;
+      savedToast: string;
+      signInRequired: string;
     };
   };
   saved: {
@@ -266,6 +339,36 @@ export const translations: Record<Locale, Translations> = {
       extraVsNext: (amountFormatted, marketName) =>
         `${marketName} ಗಿಂತ +${amountFormatted} ಹೆಚ್ಚು`,
     },
+    routing: {
+      fromBadge: "ಮೂಲ ಸ್ಥಳ • From",
+      fromTitle: "ನೀವು ಬೆಳೆ ಕಳುಹಿಸುವ ಸ್ಥಳ",
+      gpsButton: "ನನ್ನ ಪ್ರಸ್ತುತ ಸ್ಥಳ ಬಳಸಿ • Use My Current Location",
+      gpsLocating: "GPS ಸ್ಥಳ ಪಡೆಯಲಾಗುತ್ತಿದೆ...",
+      gpsSourceTag: "GPS ನೇರ ಸ್ಥಳ",
+      manualSourceTag: "ಜಿಲ್ಲೆ / ತಾಲೂಕು",
+      searchPlaceholder: "ಜಿಲ್ಲೆ ಅಥವಾ ತಾಲೂಕು ಹುಡುಕಿ (ಉದಾ. ಹಾಸನ, ದಾವಣಗೆರೆ)...",
+      noSearchMatches: "ಯಾವುದೇ ಜಿಲ್ಲೆ/ತಾಲೂಕು ಕಂಡುಬಂದಿಲ್ಲ",
+      districtLabel: "ಜಿಲ್ಲೆ (District)",
+      talukLabel: "ತಾಲೂಕು (Taluk)",
+      osrmActiveLabel: "OSRM ನೈಜ ರಸ್ತೆ ದೂರ",
+      haversineFallbackLabel: "ಆಫ್‌ಲೈನ್ Haversine ×1.25 ದೂರ",
+      calculatingDistances: "ಎಲ್ಲಾ ಎಪಿಎಂಸಿ ರಸ್ತೆ ದೂರ ಲೆಕ್ಕಹಾಕಲಾಗುತ್ತಿದೆ...",
+      gpsUnsupportedError: "ನಿಮ್ಮ ಬ್ರೌಸರ್ GPS ಸ್ಥಳವನ್ನು ಬೆಂಬಲಿಸುವುದಿಲ್ಲ. ದಯವಿಟ್ಟು ಜಿಲ್ಲೆ/ತಾಲೂಕು ಆಯ್ಕೆಮಾಡಿ.",
+      gpsPermissionDeniedError: "GPS ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಕೆಳಗೆ ಜಿಲ್ಲೆ ಮತ್ತು ತಾಲೂಕು ಆಯ್ಕೆಮಾಡಿ.",
+      gpsUnavailableError: "ಪ್ರಸ್ತುತ GPS ಸ್ಥಳ ಲಭ್ಯವಿಲ್ಲ. ಕೈಯಾರೆ ಜಿಲ್ಲೆ/ತಾಲೂಕು ಆಯ್ಕೆಮಾಡಿ.",
+      gpsTimeoutError: "GPS ಸಮಯ ಮೀರಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಜಿಲ್ಲೆ/ತಾಲೂಕು ಆಯ್ಕೆಮಾಡಿ.",
+      gpsOfflineGeocodeNote: "ಆಫ್‌ಲೈನ್ ಸ್ಥಿತಿ: GPS ನಿರ್ದೇಶಾಂಕ ಮತ್ತು Haversine ×1.25 ದೂರ ಬಳಸಲಾಗುತ್ತಿದೆ.",
+      toBadge: "ಗಮ್ಯಸ್ಥಾನ: ಅತಿ ಹೆಚ್ಚು ಲಾಭದಾಯಕ ಎಪಿಎಂಸಿ",
+      autoLockedTag: "ಸ್ವಯಂ-ಆಯ್ಕೆ • Auto-Locked #1",
+      grossRevenueLabel: "ಒಟ್ಟು ಮಾರಾಟ ಆದಾಯ",
+      transportDeductionLabel: "ಸಾಗಣೆ ವೆಚ್ಚ",
+      hamaliDeductionLabel: "ಹಮಾಲಿ ವೆಚ್ಚ",
+      netTakeHomeLabel: "ಕೈಗೆ ಸಿಗುವ ನಿವ್ವಳ ಲಾಭ",
+      runnerUpsTitle: "#2 ಮತ್ತು #3 ಸಮೀಪದ ಸ್ಪರ್ಧಿ ಮಂಡಿಗಳು",
+      customDistanceLabel: "ಕಸ್ಟಮ್ ದೂರ (ಕಿ.ಮೀ)",
+      resetDistanceAria: "ಸ್ವಯಂಚಾಲಿತ ರಸ್ತೆ ದೂರಕ್ಕೆ ಮರುಹೊಂದಿಸಿ",
+      customDistanceBadge: "ಕಸ್ಟಮ್",
+    },
     controls: {
       heading: "ಬೆಳೆ ಮತ್ತು ವೆಚ್ಚದ ವಿವರ",
       selectCropLabel: "ಬೆಳೆ ಆಯ್ಕೆ ಮಾಡಿ",
@@ -287,12 +390,12 @@ export const translations: Record<Locale, Translations> = {
       decreaseQtyAria: "ಪ್ರಮಾಣ ಕಡಿಮೆ ಮಾಡಿ",
       increaseQtyAria: "ಪ್ರಮಾಣ ಹೆಚ್ಚಿಸಿ",
       transportTitle: "ಸಾರಿಗೆ ವೆಚ್ಚ (Transport Cost)",
-      ratePerKmLabel: "₹ / ಕಿ.ಮೀ (ಪ್ರತಿ ಕ್ವಿಂಟಾಲ್)",
+      ratePerKmLabel: "ಸಾಗಣೆ ದರ (₹ / ಕಿ.ಮೀ)",
       hamaliLabel: "ಹಮಾಲಿ ₹ / ಕ್ವಿಂಟಾಲ್",
       perKmSuffix: "/ಕಿ.ಮೀ",
       perQtlSuffix: "/ಕ್ವಿಂ",
       defaultsHint:
-        "* ಪೂರ್ವನಿಯೋಜಿತ ದರ: ₹0.30/ಕಿ.ಮೀ ಸಾಗಣೆ + ₹25/ಕ್ವಿಂಟಾಲ್ ಹಮಾಲಿ (ಲೋಡಿಂಗ್/ಅನ್‌ಲೋಡಿಂಗ್).",
+        "* ಪೂರ್ವನಿಯೋಜಿತ ದರ: ₹15/ಕಿ.ಮೀ ಸಾಗಣೆ + ₹25/ಕ್ವಿಂಟಾಲ್ ಹಮಾಲಿ (ಲೋಡಿಂಗ್/ಅನ್‌ಲೋಡಿಂಗ್).",
       loadingCrops: "ಬೆಳೆಗಳ ಪಟ್ಟಿ ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
       loadingVarieties: "ತಳಿಗಳನ್ನು ಪಡೆಯಲಾಗುತ್ತಿದೆ...",
       fallbackCropSub: "ಎಪಿಎಂಸಿ ಬೆಳೆ",
@@ -317,6 +420,10 @@ export const translations: Record<Locale, Translations> = {
       varietyTagPrefix: "ತಳಿ:",
       freshnessNote: "ಕಳೆದ 10 ದಿನಗಳ ತಾಜಾ ಮಾರುಕಟ್ಟೆ ಆವಕ",
       emptyState: "ಈ ಬೆಳೆ ಮತ್ತು ತಳಿಗೆ ಪ್ರಸ್ತುತ ಮಾರುಕಟ್ಟೆ ದತ್ತಾಂಶ ಲಭ್ಯವಿಲ್ಲ.",
+      updatedTodayBadge: "ಇಂದಿನ ದರ • Updated Today",
+      ratesAsOfBadge: (isoDate) => `ದಿನಾಂಕ: ${isoDate} • Rates as of ${isoDate}`,
+      syncStatusPill: (dateLabel, districts, markets) =>
+        `ನವೀಕರಣ: ${dateLabel} • ${districts} ಜಿಲ್ಲೆಗಳು • ${markets} ಎಪಿಎಂಸಿಗಳು`,
     },
     footer: {
       builtFor: "ಕಿಸಾನ್‌ಭಾವ್ • ಕರ್ನಾಟಕದ ರೈತರಿಗಾಗಿ ನಿರ್ಮಿಸಲಾಗಿದೆ",
@@ -325,7 +432,7 @@ export const translations: Record<Locale, Translations> = {
     },
     auth: {
       loginNavButton: "ಲಾಗಿನ್ • Login",
-      signOutButton: "ಹೊರಹೋಗಿ",
+      signOutButton: "ಲಾಗ್ ಔಟ್",
       savedNavButton: (count) => `ಉಳಿಸಿದ ಲೆಕ್ಕಗಳು (${count})`,
       backToCalculator: "ಕ್ಯಾಲ್ಕುಲೇಟರ್‌ಗೆ ಹಿಂತಿರುಗಿ",
       pageSubtitle: "ನಿಮ್ಮ ಮಂಡಿ ಲೆಕ್ಕಾಚಾರಗಳನ್ನು ಉಳಿಸಲು ಮತ್ತು ಹೋಲಿಸಲು ಲಾಗಿನ್ ಆಗಿ",
@@ -375,6 +482,47 @@ export const translations: Record<Locale, Translations> = {
         extraGainPrefix: "ಹೆಚ್ಚುವರಿ ಲಾಭ:",
         tickerLabel: "ಲೈವ್ APMC ದರಗಳು",
         emailToggleLabel: "ಇಮೇಲ್ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಬಳಸಿ",
+      },
+      otp: {
+        phoneTab: "📱 ಮೊಬೈಲ್ OTP",
+        emailTab: "✉️ ಇಮೇಲ್",
+        phoneLabel: "ರೈತರ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ (10 ಅಂಕಿಗಳು)",
+        phonePlaceholder: "9876543210",
+        phoneValidationHint: "6, 7, 8 ಅಥವಾ 9 ರಿಂದ ಪ್ರಾರಂಭವಾಗುವ 10 ಅಂಕಿಯ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ",
+        sendOtpButton: "ಓಟಿಪಿ ಕಳುಹಿಸಿ • Send OTP",
+        sendingOtpLabel: "ಓಟಿಪಿ ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...",
+        otpSentTitle: (maskedPhone) =>
+          `${maskedPhone} ಗೆ 6-ಅಂಕಿಯ ಓಟಿಪಿ ಕಳುಹಿಸಲಾಗಿದೆ`,
+        otpInputLabel: "6-ಅಂಕಿಯ ಓಟಿಪಿ ನಮೂದಿಸಿ (ಅಥವಾ ಪೇಸ್ಟ್ ಮಾಡಿ)",
+        verifyOtpButton: "ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಲಾಗಿನ್ ಆಗಿ • Verify & Login",
+        verifyingOtpLabel: "ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...",
+        resendIn: (seconds) => `ಮತ್ತೆ ಕಳುಹಿಸಿ (${seconds} ಸೆ)`,
+        resendOtpButton: "ಮತ್ತೆ ಓಟಿಪಿ ಕಳುಹಿಸಿ • Resend OTP",
+        changePhoneButton: "ಸಂಖ್ಯೆ ಬದಲಾಯಿಸಿ",
+        invalidPhoneError: "ದಯವಿಟ್ಟು ಸರಿಯಾದ 10 ಅಂಕಿಯ ಭಾರತೀಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.",
+        incompleteOtpError: "ದಯವಿಟ್ಟು ಎಲ್ಲಾ 6 ಓಟಿಪಿ ಅಂಕಿಗಳನ್ನು ನಮೂದಿಸಿ.",
+        invalidOtpError: "ತಪ್ಪಾದ ಓಟಿಪಿ ಕೋಡ್. ದಯವಿಟ್ಟು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ನಮೂದಿಸಿ.",
+        expiredOtpError: "ಓಟಿಪಿ ಅವಧಿ ಮುಗಿದಿದೆ. ದಯವಿಟ್ಟು ಹೊಸ ಓಟಿಪಿ ಪಡೆಯಿರಿ.",
+        rateLimitError: "ಹಲವು ಪ್ರಯತ್ನಗಳಾಗಿವೆ. ದಯವಿಟ್ಟು ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಪ್ರಯತ್ನಿಸಿ.",
+      },
+      profile: {
+        navBadge: "ಪ್ರೊಫೈಲ್",
+        pageTitle: "ರೈತರ ಪ್ರೊಫೈಲ್ ಮತ್ತು ದೈನಂದಿನ ದರ ಮಾಹಿತಿ",
+        pageSubtitle: "ತವರು ಜಿಲ್ಲೆ, ಬೆಳೆಗಳು ಮತ್ತು ಬೆಳಿಗ್ಗೆ 8:00 ಗಂಟೆಯ ದೈನಂದಿನ ಅಲರ್ಟ್ ಆಯ್ಕೆಮಾಡಿ",
+        backToCalculator: "ಕ್ಯಾಲ್ಕುಲೇಟರ್‌ಗೆ ಹಿಂತಿರುಗಿ",
+        fullNameLabel: "ರೈತರ ಹೆಸರು",
+        fullNamePlaceholder: "ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರು",
+        phoneLabel: "ನೋಂದಾಯಿತ ಮೊಬೈಲ್ / ಖಾತೆ",
+        preferredDistrictLabel: "ತವರು ಜಿಲ್ಲೆ (ಡೀಫಾಲ್ಟ್ ಮೂಲ ಸ್ಥಳ)",
+        dailyAlertsTitle: "ಪ್ರತಿದಿನ ಬೆಳಿಗ್ಗೆ 8:00 ಗಂಟೆಗೆ ದರ ಮಾಹಿತಿ • Daily 8:00 AM Price Alerts",
+        dailyAlertsSubtitle: "AGMARKNET ದರ ಅಪ್‌ಡೇಟ್ ಆದ ತಕ್ಷಣ ನಿಮ್ಮ ಜಿಲ್ಲೆ ಮತ್ತು ಬೆಳೆಗಳ ನಿವ್ವಳ ಲಾಭದ ಮಾಹಿತಿ ಪಡೆಯಿರಿ",
+        preferredLangLabel: "ಆದ್ಯತೆಯ ಭಾಷೆ",
+        trackedCropsLabel: "ಟ್ರ್ಯಾಕ್ ಮಾಡುವ ಬೆಳೆಗಳು (16 ಬೆಳೆಗಳಿಂದ ಆಯ್ಕೆಮಾಡಿ)",
+        trackedCropsHint: "ನೀವು ಗಮನಿಸಲು ಇಷ್ಟಪಡುವ ಬೆಳೆಗಳನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ",
+        saveButton: "ಪ್ರೊಫೈಲ್ ಉಳಿಸಿ • Save Preferences",
+        savingLabel: "ಉಳಿಸಲಾಗುತ್ತಿದೆ...",
+        savedToast: "ನಿಮ್ಮ ರೈತ ಪ್ರೊಫೈಲ್ ಮತ್ತು ಬೆಳಿಗ್ಗೆ 8:00 ಗಂಟೆಯ ಅಲರ್ಟ್ ಆಯ್ಕೆಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ!",
+        signInRequired: "ಪ್ರೊಫೈಲ್ ನಿರ್ವಹಿಸಲು ದಯವಿಟ್ಟು ಲಾಗಿನ್ ಆಗಿ.",
       },
     },
     saved: {
@@ -506,6 +654,36 @@ export const translations: Record<Locale, Translations> = {
       extraVsNext: (amountFormatted, marketName) =>
         `+${amountFormatted} extra vs ${marketName}`,
     },
+    routing: {
+      fromBadge: "From • ಮೂಲ ಸ್ಥಳ",
+      fromTitle: "Farmer Origin Location",
+      gpsButton: "Use My Current Location / ನನ್ನ ಪ್ರಸ್ತುತ ಸ್ಥಳ ಬಳಸಿ",
+      gpsLocating: "Detecting GPS location...",
+      gpsSourceTag: "GPS Live",
+      manualSourceTag: "District / Taluk",
+      searchPlaceholder: "Search Karnataka district or taluk...",
+      noSearchMatches: "No matching district or taluk found",
+      districtLabel: "District",
+      talukLabel: "Taluk",
+      osrmActiveLabel: "OSRM Live Road Distance",
+      haversineFallbackLabel: "Haversine ×1.25 Fallback",
+      calculatingDistances: "Calculating road distances across APMCs...",
+      gpsUnsupportedError: "Geolocation is not supported in this browser. Please pick your District & Taluk.",
+      gpsPermissionDeniedError: "Location permission denied. Select your District & Taluk manually below.",
+      gpsUnavailableError: "GPS position unavailable right now. Please select District & Taluk manually.",
+      gpsTimeoutError: "GPS request timed out. Try again or select your District & Taluk manually.",
+      gpsOfflineGeocodeNote: "Offline mode: using GPS coordinates with Haversine ×1.25 road estimates.",
+      toBadge: "To: #1 Most Profitable APMC • ಗಮ್ಯಸ್ಥಾನ",
+      autoLockedTag: "Auto-Locked #1",
+      grossRevenueLabel: "Gross Revenue",
+      transportDeductionLabel: "Transport",
+      hamaliDeductionLabel: "Hamali",
+      netTakeHomeLabel: "Net Take-Home Profit",
+      runnerUpsTitle: "#2 & #3 Runner-Up Markets",
+      customDistanceLabel: "Custom Distance (km)",
+      resetDistanceAria: "Reset to calculated road distance",
+      customDistanceBadge: "Custom",
+    },
     controls: {
       heading: "Crop & Costs",
       selectCropLabel: "Select Crop",
@@ -527,12 +705,12 @@ export const translations: Record<Locale, Translations> = {
       decreaseQtyAria: "Decrease quantity",
       increaseQtyAria: "Increase quantity",
       transportTitle: "Transport Cost",
-      ratePerKmLabel: "₹ / km per Qtl",
+      ratePerKmLabel: "Transport (₹ / km)",
       hamaliLabel: "Hamali ₹ / Qtl",
       perKmSuffix: "/km",
       perQtlSuffix: "/Qtl",
       defaultsHint:
-        "* Defaults: ₹0.30/km transport + ₹25/Qtl hamali (loading/unloading).",
+        "* Defaults: ₹15/km transport + ₹25/Qtl hamali (loading/unloading).",
       loadingCrops: "Loading available crops...",
       loadingVarieties: "Fetching varieties...",
       fallbackCropSub: "APMC Crop",
@@ -558,6 +736,10 @@ export const translations: Record<Locale, Translations> = {
       varietyTagPrefix: "Variety:",
       freshnessNote: "10-day fresh APMC arrivals",
       emptyState: "No market entries found for this crop and variety.",
+      updatedTodayBadge: "Updated Today • ಇಂದಿನ ದರ",
+      ratesAsOfBadge: (isoDate) => `Rates as of ${isoDate} • ದಿನಾಂಕ: ${isoDate}`,
+      syncStatusPill: (dateLabel, districts, markets) =>
+        `Synced: ${dateLabel} • ${districts} Districts • ${markets} APMCs`,
     },
     footer: {
       builtFor: "KisanBhav • Built for Karnataka Farmers",
@@ -616,6 +798,47 @@ export const translations: Record<Locale, Translations> = {
         extraGainPrefix: "Extra Take-Home:",
         tickerLabel: "LIVE APMC TICKER",
         emailToggleLabel: "Use Email & Password",
+      },
+      otp: {
+        phoneTab: "📱 Mobile OTP",
+        emailTab: "✉️ Email",
+        phoneLabel: "Farmer Mobile Number (10 digits)",
+        phonePlaceholder: "9876543210",
+        phoneValidationHint: "Enter a valid 10-digit Indian mobile number starting with 6–9",
+        sendOtpButton: "Send OTP / ಓಟಿಪಿ ಕಳುಹಿಸಿ",
+        sendingOtpLabel: "Sending OTP...",
+        otpSentTitle: (maskedPhone) =>
+          `Enter the 6-digit OTP sent to ${maskedPhone}`,
+        otpInputLabel: "6-Digit Verification Code (supports paste)",
+        verifyOtpButton: "Verify & Login / ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಲಾಗಿನ್ ಆಗಿ",
+        verifyingOtpLabel: "Verifying OTP...",
+        resendIn: (seconds) => `Resend in ${seconds}s`,
+        resendOtpButton: "Resend OTP / ಮತ್ತೆ ಓಟಿಪಿ ಕಳುಹಿಸಿ",
+        changePhoneButton: "Change Number",
+        invalidPhoneError: "Please enter a valid 10-digit Indian mobile number.",
+        incompleteOtpError: "Please enter all 6 digits of your OTP.",
+        invalidOtpError: "Invalid OTP code. Please double-check and try again.",
+        expiredOtpError: "This OTP has expired. Please request a fresh code.",
+        rateLimitError: "Too many OTP attempts. Please wait a minute and retry.",
+      },
+      profile: {
+        navBadge: "Profile",
+        pageTitle: "Farmer Profile & Daily Price Alerts",
+        pageSubtitle: "Set your home district, tracked crops, and 8:00 AM daily APMC update opt-in",
+        backToCalculator: "Back to Calculator",
+        fullNameLabel: "Farmer Full Name",
+        fullNamePlaceholder: "Enter your full name",
+        phoneLabel: "Registered Mobile / Account",
+        preferredDistrictLabel: "Home District (Default Origin)",
+        dailyAlertsTitle: "Daily 8:00 AM Price Alerts / ಪ್ರತಿದಿನ ಬೆಳಿಗ್ಗೆ 8:00 ಗಂಟೆಗೆ ದರ ಮಾಹಿತಿ",
+        dailyAlertsSubtitle: "Receive morning net-profit APMC summaries after the 8:00 AM IST AGMARKNET sync",
+        preferredLangLabel: "Preferred Language",
+        trackedCropsLabel: "Tracked Crops (Select from 16 Commodities)",
+        trackedCropsHint: "Tap crops you want included in your daily mandi updates",
+        saveButton: "Save Profile & Alerts",
+        savingLabel: "Saving preferences...",
+        savedToast: "Profile and 8:00 AM daily alert preferences saved!",
+        signInRequired: "Please sign in to manage your farmer profile.",
       },
     },
     saved: {

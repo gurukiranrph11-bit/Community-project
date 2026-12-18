@@ -12,6 +12,10 @@ import {
 } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
+  fetchFarmerProfile,
+  type FarmerProfile,
+} from "@/lib/farmer-profile";
+import {
   fetchSavedCalculations,
   insertSavedCalculation,
   removeSavedCalculation,
@@ -23,6 +27,10 @@ import { getSupabaseClient } from "@/lib/supabase";
 interface AuthAndSavedContextValue {
   user: User | null;
   authLoading: boolean;
+  farmerProfile: FarmerProfile | null;
+  isLoadingProfile: boolean;
+  setFarmerProfileState: (profile: FarmerProfile | null) => void;
+  refreshFarmerProfile: () => Promise<void>;
   savedCalculations: SavedCalculation[];
   isLoadingSaved: boolean;
   isDrawerOpen: boolean;
@@ -48,6 +56,10 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
   const [authLoading, setAuthLoading] = useState<boolean>(() =>
     Boolean(getSupabaseClient())
   );
+  const [farmerProfile, setFarmerProfile] = useState<FarmerProfile | null>(
+    null
+  );
+  const [isLoadingProfile, setIsLoadingProfile] = useState<boolean>(false);
   const [savedCalculations, setSavedCalculations] = useState<
     SavedCalculation[]
   >([]);
@@ -66,6 +78,26 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
 
     let active = true;
 
+    const hydrateUserData = async (currentUser: User) => {
+      setIsLoadingSaved(true);
+      setIsLoadingProfile(true);
+      try {
+        const [list, profile] = await Promise.all([
+          fetchSavedCalculations(currentUser.id),
+          fetchFarmerProfile(currentUser.id),
+        ]);
+        if (active) {
+          setSavedCalculations(list);
+          setFarmerProfile(profile);
+        }
+      } finally {
+        if (active) {
+          setIsLoadingSaved(false);
+          setIsLoadingProfile(false);
+        }
+      }
+    };
+
     const initSession = async () => {
       try {
         const {
@@ -82,17 +114,7 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
         setUser(currentUser);
 
         if (currentUser) {
-          setIsLoadingSaved(true);
-          try {
-            const list = await fetchSavedCalculations(currentUser.id);
-            if (active) {
-              setSavedCalculations(list);
-            }
-          } finally {
-            if (active) {
-              setIsLoadingSaved(false);
-            }
-          }
+          await hydrateUserData(currentUser);
         }
       } finally {
         if (active) setAuthLoading(false);
@@ -109,20 +131,12 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
         setAuthLoading(false);
 
         if (nextUser) {
-          setIsLoadingSaved(true);
-          try {
-            const list = await fetchSavedCalculations(nextUser.id);
-            if (active) {
-              setSavedCalculations(list);
-            }
-          } finally {
-            if (active) {
-              setIsLoadingSaved(false);
-            }
-          }
+          await hydrateUserData(nextUser);
         } else {
           setSavedCalculations([]);
+          setFarmerProfile(null);
           setIsLoadingSaved(false);
+          setIsLoadingProfile(false);
           setIsDrawerOpen(false);
         }
       }
@@ -133,6 +147,17 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
       subscriptionData.subscription.unsubscribe();
     };
   }, []);
+
+  const refreshFarmerProfile = useCallback(async () => {
+    if (!user) return;
+    setIsLoadingProfile(true);
+    try {
+      const profile = await fetchFarmerProfile(user.id);
+      setFarmerProfile(profile);
+    } finally {
+      setIsLoadingProfile(false);
+    }
+  }, [user]);
 
   const openDrawer = useCallback(() => setIsDrawerOpen(true), []);
   const closeDrawer = useCallback(() => setIsDrawerOpen(false), []);
@@ -146,6 +171,7 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
       await supabase.auth.signOut();
     }
     setUser(null);
+    setFarmerProfile(null);
     setSavedCalculations([]);
     setIsDrawerOpen(false);
   }, []);
@@ -204,6 +230,10 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       authLoading,
+      farmerProfile,
+      isLoadingProfile,
+      setFarmerProfileState: setFarmerProfile,
+      refreshFarmerProfile,
       savedCalculations,
       isLoadingSaved,
       isDrawerOpen,
@@ -220,6 +250,9 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
     [
       user,
       authLoading,
+      farmerProfile,
+      isLoadingProfile,
+      refreshFarmerProfile,
       savedCalculations,
       isLoadingSaved,
       isDrawerOpen,

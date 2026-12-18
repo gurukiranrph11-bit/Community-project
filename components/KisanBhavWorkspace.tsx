@@ -1,23 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { LayoutGroup, motion } from "framer-motion";
 import {
   Apple,
   Award,
   BarChart3,
-  Bookmark,
-  BookmarkCheck,
   Calendar,
   Check,
   Database,
   Flame,
   Loader2,
-  LogIn,
   MapPin,
   Minus,
   Plus,
+  RotateCcw,
   SlidersHorizontal,
   Sprout,
   TrendingUp,
@@ -28,7 +25,19 @@ import {
 import { useAuthAndSaved } from "@/components/AuthAndSavedProvider";
 import { GlassShatterButton } from "@/components/GlassShatterButton";
 import { useLanguage } from "@/components/LanguageProvider";
+import { OriginDestinationPanel } from "@/components/OriginDestinationPanel";
 import { PinnedScrollHero } from "@/components/PinnedScrollHero";
+import { APMC_COORDINATES_MAP } from "@/data/apmcCoordinates";
+import {
+  DEFAULT_ORIGIN_DISTRICT,
+  DEFAULT_ORIGIN_TALUK,
+  KARNATAKA_DISTRICTS,
+} from "@/data/karnatakaLocations";
+import {
+  computeFallbackDistances,
+  fetchRoadDistancesFromOrigin,
+  type OriginLocation,
+} from "@/lib/distanceEngine";
 import type { SavedCalculation } from "@/lib/saved-calculations";
 import {
   formatArrivalDate,
@@ -43,8 +52,10 @@ import {
   MARKET_DISTANCES_KM,
   fetchCropRowsFromSupabase,
   fetchDistinctCommoditiesFromSupabase,
+  getDatasetCoverageCounts,
   getDistinctCommodities,
   getMaxArrivalDate,
+  getTodayIsoIST,
   getVarietiesForCrop,
   rankMandisByNetProfit,
   type MandiPriceRow,
@@ -70,7 +81,8 @@ function getCropIcon(kind: CropIconKind) {
 
 export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   const { locale, t } = useLanguage();
-  const { user, saveCalculation, registerLoadHandler } = useAuthAndSaved();
+  const { user, farmerProfile, saveCalculation, registerLoadHandler } =
+    useAuthAndSaved();
 
   const [rows, setRows] = useState<MandiPriceRow[]>(initialRows);
   const [commodities, setCommodities] = useState<string[]>(() =>
@@ -79,9 +91,38 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   const [globalMaxDate, setGlobalMaxDate] = useState<string | null>(() =>
     getMaxArrivalDate(initialRows)
   );
+  const [coverageCounts, setCoverageCounts] = useState<{
+    districtCount: number;
+    marketCount: number;
+  }>(() => getDatasetCoverageCounts(initialRows));
+  const [origin, setOrigin] = useState<OriginLocation>({
+    labelEn: `${DEFAULT_ORIGIN_TALUK.nameEn}, ${DEFAULT_ORIGIN_DISTRICT.nameEn}`,
+    labelKn: `${DEFAULT_ORIGIN_TALUK.nameKn}, ${DEFAULT_ORIGIN_DISTRICT.nameKn}`,
+    districtEn: DEFAULT_ORIGIN_DISTRICT.nameEn,
+    districtKn: DEFAULT_ORIGIN_DISTRICT.nameKn,
+    lat: DEFAULT_ORIGIN_TALUK.lat,
+    lon: DEFAULT_ORIGIN_TALUK.lon,
+    source: "manual",
+  });
+  const [hasManualOrigin, setHasManualOrigin] = useState<boolean>(false);
+  const [todayIso, setTodayIso] = useState<string>("");
   const [marketDistances, setMarketDistances] = useState<
     Record<string, number>
-  >(MARKET_DISTANCES_KM);
+  >(() =>
+    computeFallbackDistances(
+      DEFAULT_ORIGIN_TALUK.lat,
+      DEFAULT_ORIGIN_TALUK.lon,
+      Object.keys({ ...MARKET_DISTANCES_KM, ...APMC_COORDINATES_MAP })
+    )
+  );
+  const [customDistances, setCustomDistances] = useState<
+    Record<string, number>
+  >({});
+  const [distanceEngine, setDistanceEngine] = useState<
+    "osrm" | "haversine-fallback"
+  >("haversine-fallback");
+  const [isCalculatingDistances, setIsCalculatingDistances] =
+    useState<boolean>(false);
   const [selectedCrop, setSelectedCrop] = useState<string>(() => {
     const list = getDistinctCommodities(initialRows);
     return list.includes("Rice") ? "Rice" : (list[0] ?? "Rice");
@@ -111,8 +152,11 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
       if (result.maxArrivalDate) {
         setGlobalMaxDate(result.maxArrivalDate);
       }
-      if (result.distances) {
-        setMarketDistances(result.distances);
+      if (result.districtCount > 0 && result.marketCount > 0) {
+        setCoverageCounts({
+          districtCount: result.districtCount,
+          marketCount: result.marketCount,
+        });
       }
 
       const targetCrop = result.commodities.includes(selectedCrop)
@@ -145,6 +189,43 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const knownMarketNames = useMemo(() => {
+    const names = new Set<string>([
+      ...Object.keys(MARKET_DISTANCES_KM),
+      ...Object.keys(APMC_COORDINATES_MAP),
+    ]);
+    for (const r of rows) {
+      if (r.market) names.add(r.market);
+    }
+    return Array.from(names);
+  }, [rows]);
+
+  // Recompute real OSRM road distances (with automatic Haversine × 1.25 fallback) whenever Origin changes
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    async function updateDistances() {
+      setIsCalculatingDistances(true);
+      const res = await fetchRoadDistancesFromOrigin(
+        origin.lat,
+        origin.lon,
+        knownMarketNames,
+        controller.signal
+      );
+      if (!active || controller.signal.aborted) return;
+      setMarketDistances(res.distancesByMarket);
+      setDistanceEngine(res.engine);
+      setIsCalculatingDistances(false);
+    }
+
+    updateDistances();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [origin.lat, origin.lon, knownMarketNames]);
+
   const availableVarieties = useMemo(
     () => getVarietiesForCrop(rows, selectedCrop),
     [rows, selectedCrop]
@@ -161,6 +242,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
         hamaliPerQtl,
         globalMaxDate,
         marketDistances,
+        customDistances,
       }),
     [
       rows,
@@ -171,6 +253,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
       hamaliPerQtl,
       globalMaxDate,
       marketDistances,
+      customDistances,
     ]
   );
 
@@ -180,13 +263,16 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     if (!bestMandi) {
       return { amount: 0, label: t.calculator.kpiBaselineNote };
     }
-    const mandyaEntry = rankedMandis.find((m) => m.market === "Mandya APMC");
-    if (mandyaEntry && bestMandi.market !== "Mandya APMC") {
-      const diff = bestMandi.totalNet - mandyaEntry.totalNet;
+    const nearestMandi = [...rankedMandis].sort(
+      (a, b) => a.distanceKm - b.distanceKm
+    )[0];
+    if (nearestMandi && bestMandi.market !== nearestMandi.market) {
+      const diff = bestMandi.totalNet - nearestMandi.totalNet;
       if (diff > 0) {
+        const nearestLabel = t.markets[nearestMandi.market] ?? nearestMandi.market;
         return {
           amount: diff,
-          label: t.calculator.extraVsMandya(formatINR(diff)),
+          label: t.calculator.extraVsNext(formatINR(diff), nearestLabel),
         };
       }
     }
@@ -312,6 +398,41 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     }
   };
 
+  // Defer client IST date lookup so Next.js prerendering never invokes new Date()
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      setTodayIso(getTodayIsoIST());
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
+
+  // Apply authenticated farmer's saved preferred_district as default origin until manually changed
+  useEffect(() => {
+    if (!farmerProfile?.preferred_district || hasManualOrigin) return;
+    const match = KARNATAKA_DISTRICTS.find(
+      (d) =>
+        d.nameEn.toLowerCase() ===
+        farmerProfile.preferred_district?.toLowerCase()
+    );
+    const taluk = match?.taluks[0];
+    if (!match || !taluk) return;
+
+    const raf = window.requestAnimationFrame(() => {
+      setOrigin({
+        labelEn: `${taluk.nameEn}, ${match.nameEn}`,
+        labelKn: `${taluk.nameKn}, ${match.nameKn}`,
+        districtEn: match.nameEn,
+        districtKn: match.nameKn,
+        lat: taluk.lat,
+        lon: taluk.lon,
+        source: "manual",
+      });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [farmerProfile?.preferred_district, hasManualOrigin]);
+
+  const latestSyncedDate = globalMaxDate ?? activeCropLatestDate;
+  const isGlobalFreshToday = Boolean(todayIso && latestSyncedDate === todayIso);
   const latestCropFormatted = formatArrivalDate(activeCropLatestDate, locale);
   const selectedCropDisplay = getCropDisplay(selectedCrop, locale);
 
@@ -353,14 +474,33 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
               </p>
             </div>
 
-            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-700 shadow-2xs">
-              <span className="h-2 w-2 rounded-full bg-[#0D9488]" />
-              <span>{selectedCropDisplay.name}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-700 shadow-2xs">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    isGlobalFreshToday
+                      ? "animate-pulse bg-emerald-500"
+                      : "bg-[#F59E0B]"
+                  }`}
+                />
+                <span className="tabular-nums">
+                  {t.results.syncStatusPill(
+                    latestSyncedDate,
+                    coverageCounts.districtCount,
+                    coverageCounts.marketCount
+                  )}
+                </span>
+              </div>
+
+              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-700 shadow-2xs">
+                <span className="h-2 w-2 rounded-full bg-[#0D9488]" />
+                <span>{selectedCropDisplay.name}</span>
+              </div>
             </div>
           </div>
 
           {/* Top Executive KPI & Market Pulse Strip */}
-          <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
             {/* KPI 1: Best Market */}
             <div className="flex items-center gap-4 rounded-2xl border border-stone-200/90 bg-white p-4 shadow-sm">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-700">
@@ -419,6 +559,29 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
               </div>
             </div>
           </div>
+
+          {/* All-Karnataka Origin ("From") -> Auto-Locked #1 Destination ("To") */}
+          <OriginDestinationPanel
+            origin={origin}
+            onOriginChange={(nextOrigin) => {
+              setHasManualOrigin(true);
+              setOrigin(nextOrigin);
+              setCustomDistances({});
+              setSaveStatus("idle");
+            }}
+            distanceEngine={distanceEngine}
+            isCalculatingDistances={isCalculatingDistances}
+            rankedMandis={rankedMandis}
+            quantityQtl={quantityQtl}
+            ratePerKm={ratePerKm}
+            hamaliPerQtl={hamaliPerQtl}
+            extraGain={extraGain}
+            saveStatus={saveStatus}
+            saveError={saveError}
+            onSaveCalculation={handleSaveCurrentCalculation}
+            onSelectMarket={(mkt) => setFocusedMarket(mkt)}
+            todayIso={todayIso}
+          />
 
           {/* 12-Column Agri-Fintech Workspace */}
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
@@ -599,7 +762,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                         id="rate-per-km"
                         type="number"
                         min={0}
-                        step={0.1}
+                        step={0.5}
                         value={ratePerKm}
                         onChange={(e) => {
                           const val = Number.parseFloat(e.target.value);
@@ -653,110 +816,10 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
               </div>
             </aside>
 
-            {/* Right Results Panel (8 cols): Winner Spotlight + Visual Comparison Chart + Cards */}
+            {/* Right Results Panel (8 cols): Visual Comparison Chart + Ranked APMC Cards */}
             <div className="space-y-5 lg:col-span-8">
               {bestMandi ? (
                 <>
-                  {/* Top Winner Spotlight Card (Warm Gold & Sunlit Ivory Executive Card) */}
-                  <motion.div
-                    layout
-                    transition={{ type: "spring", stiffness: 320, damping: 28 }}
-                    className="rounded-3xl border-2 border-amber-400 bg-gradient-to-br from-amber-50 via-[#FFFDF7] to-teal-50/70 p-6 text-slate-900 shadow-xl md:p-8"
-                  >
-                    <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
-                      <div className="space-y-3">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <span className="inline-flex items-center rounded-full border border-white/80 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-400 px-3.5 py-1 text-xs font-extrabold text-slate-950 shadow-sm">
-                            {t.calculator.optimalMandiBadge}
-                          </span>
-
-                          {extraGain.amount > 0 && (
-                            <span className="inline-flex items-center rounded-full border border-teal-500/30 bg-teal-500/15 px-3.5 py-1 text-xs font-bold text-teal-800 tabular-nums">
-                              {t.calculator.extraProfitCallout(
-                                formatINR(extraGain.amount)
-                              )}
-                            </span>
-                          )}
-                        </div>
-
-                        <h3 className="text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums sm:text-3xl">
-                          {t.markets[bestMandi.market] ?? bestMandi.market}
-                        </h3>
-
-                        <p className="text-xs font-medium text-slate-600 tabular-nums sm:text-sm">
-                          <span className="font-bold text-teal-700">
-                            {formatINR(bestMandi.netPerQtl)}
-                            {t.results.perQtlUnit}
-                          </span>{" "}
-                          {t.calculator.netRealisationLabel} •{" "}
-                          {t.results.highestAfterDeductions}
-                        </p>
-                      </div>
-
-                      <div className="shrink-0 rounded-2xl border border-amber-300 bg-white/90 px-6 py-4 text-left shadow-sm md:text-right">
-                        <span className="block text-xs font-semibold text-slate-600">
-                          {t.results.totalNetProfitLabel} ({quantityQtl}{" "}
-                          {t.controls.qtlUnit})
-                        </span>
-                        <span className="mt-1 block text-3xl font-black text-amber-700 tabular-nums sm:text-4xl">
-                          {formatINR(bestMandi.totalNet)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Save Calculation Action Row */}
-                    <div className="mt-5 flex flex-col gap-3 border-t border-amber-200/70 pt-4 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <GlassShatterButton
-                          type="button"
-                          disabled={saveStatus === "saving"}
-                          onClick={handleSaveCurrentCalculation}
-                          className={`inline-flex cursor-pointer items-center gap-2 rounded-2xl px-5 py-2.5 text-xs font-extrabold shadow-md transition-transform hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-70 sm:text-sm ${
-                            saveStatus === "saved"
-                              ? "border-2 border-teal-400 bg-teal-50 text-teal-900"
-                              : "border-2 border-white/80 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-400 text-slate-950"
-                          }`}
-                        >
-                          {saveStatus === "saving" ? (
-                            <>
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                              <span>{t.saved.savingButton}</span>
-                            </>
-                          ) : saveStatus === "saved" ? (
-                            <>
-                              <BookmarkCheck className="h-4 w-4 text-teal-700" />
-                              <span>{t.saved.savedBadge}</span>
-                            </>
-                          ) : (
-                            <>
-                              <Bookmark className="h-4 w-4" />
-                              <span>{t.saved.saveButton}</span>
-                            </>
-                          )}
-                        </GlassShatterButton>
-
-                        {saveStatus === "guest-prompt" && (
-                          <div className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-white/90 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs">
-                            <span>{t.saved.guestPrompt}</span>
-                            <Link
-                              href="/login"
-                              className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2.5 py-1 font-extrabold text-amber-950 transition-colors hover:bg-amber-200"
-                            >
-                              <LogIn className="h-3 w-3" />
-                              <span>{t.saved.guestSignInLink}</span>
-                            </Link>
-                          </div>
-                        )}
-
-                        {saveStatus === "error" && saveError && (
-                          <span className="text-xs font-semibold text-red-700">
-                            {saveError}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </motion.div>
-
                   {/* Visual Net-Profit vs. Logistics Comparison Chart */}
                   <div className="rounded-3xl border border-stone-200/90 bg-white p-5 shadow-sm md:p-6">
                     <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
@@ -920,6 +983,29 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                                       {mandi.distanceKm} {t.results.kmUnit}
                                     </span>
                                   </span>
+
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums ${
+                                      mandi.arrivalDate === todayIso
+                                        ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                                        : "border-amber-300 bg-amber-50 text-amber-900"
+                                    }`}
+                                  >
+                                    <span
+                                      className={`h-1.5 w-1.5 rounded-full ${
+                                        mandi.arrivalDate === todayIso
+                                          ? "bg-emerald-500"
+                                          : "bg-amber-500"
+                                      }`}
+                                    />
+                                    <span>
+                                      {mandi.arrivalDate === todayIso
+                                        ? t.results.updatedTodayBadge
+                                        : t.results.ratesAsOfBadge(
+                                            mandi.arrivalDate
+                                          )}
+                                    </span>
+                                  </span>
                                 </div>
 
                                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600 tabular-nums sm:text-sm">
@@ -979,6 +1065,69 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                                     {formatINR(mandi.totalNet)}
                                   </p>
                                 </div>
+                              </div>
+                            </div>
+
+                            {/* Editable Custom Distance Override */}
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-stone-200/70 pt-3 text-xs"
+                            >
+                              <label
+                                htmlFor={`custom-dist-${mandi.market}`}
+                                className="flex items-center gap-2 font-semibold text-stone-600"
+                              >
+                                <span>{t.routing.customDistanceLabel}:</span>
+                              </label>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  id={`custom-dist-${mandi.market}`}
+                                  type="number"
+                                  min={0}
+                                  step={1}
+                                  value={mandi.distanceKm}
+                                  onChange={(e) => {
+                                    const raw = e.target.value;
+                                    if (raw === "") {
+                                      setCustomDistances((prev) => {
+                                        const next = { ...prev };
+                                        delete next[mandi.market];
+                                        return next;
+                                      });
+                                      setSaveStatus("idle");
+                                      return;
+                                    }
+                                    const parsed = Number.parseFloat(raw);
+                                    if (!Number.isNaN(parsed) && parsed >= 0) {
+                                      setCustomDistances((prev) => ({
+                                        ...prev,
+                                        [mandi.market]: parsed,
+                                      }));
+                                      setSaveStatus("idle");
+                                    }
+                                  }}
+                                  className="w-20 rounded-lg border border-stone-300 bg-[#F7F2EA]/70 px-2.5 py-1 text-right text-xs font-extrabold text-slate-900 tabular-nums focus:border-amber-500 focus:bg-white focus:outline-none"
+                                />
+                                <span className="text-[11px] font-semibold text-stone-500">
+                                  {t.results.kmUnit}
+                                </span>
+                                {mandi.isCustomDistance && (
+                                  <button
+                                    type="button"
+                                    aria-label={t.routing.resetDistanceAria}
+                                    onClick={() => {
+                                      setCustomDistances((prev) => {
+                                        const next = { ...prev };
+                                        delete next[mandi.market];
+                                        return next;
+                                      });
+                                      setSaveStatus("idle");
+                                    }}
+                                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-900 transition-colors hover:bg-amber-100"
+                                  >
+                                    <RotateCcw className="h-3 w-3" />
+                                  </button>
+                                )}
                               </div>
                             </div>
                           </motion.article>
