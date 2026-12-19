@@ -1252,157 +1252,559 @@ export interface CropDisplayInfo {
   iconKind: CropIconKind;
 }
 
-const KNOWN_CROP_LABELS: Array<{
-  match: (normalized: string) => boolean;
+interface CropLabelDef {
+  keys: string[];
   knName: string;
   enName: string;
   iconKind: CropIconKind;
-}> = [
+}
+
+const CROP_LABEL_DEFS: CropLabelDef[] = [
+  { keys: ["rice"], knName: "ಅಕ್ಕಿ", enName: "Rice", iconKind: "rice" },
   {
-    match: (c) => c === "rice",
-    knName: "ಅಕ್ಕಿ",
-    enName: "Rice",
-    iconKind: "rice",
-  },
-  {
-    match: (c) => c.includes("paddy") || c.includes("dhan"),
+    keys: ["paddy(common)", "paddy (dhan)(common)", "paddy", "dhan"],
     knName: "ಭತ್ತ",
     enName: "Paddy",
     iconKind: "paddy",
   },
+  { keys: ["tomato"], knName: "ಟೊಮ್ಯಾಟೊ", enName: "Tomato", iconKind: "tomato" },
   {
-    match: (c) => c.includes("tomato"),
-    knName: "ಟೊಮ್ಯಾಟೊ",
-    enName: "Tomato",
-    iconKind: "tomato",
-  },
-  {
-    match: (c) => c.includes("ragi"),
+    keys: ["ragi(finger millet)", "ragi", "finger millet"],
     knName: "ರಾಗಿ",
     enName: "Ragi",
     iconKind: "paddy",
   },
   {
-    match: (c) => c.includes("maize") || c.includes("corn"),
+    keys: ["maize", "corn"],
     knName: "ಮೆಕ್ಕೆಜೋಳ",
     enName: "Maize",
     iconKind: "paddy",
   },
   {
-    match: (c) => c.includes("copra"),
+    keys: ["copra", "dry coconut"],
     knName: "ಕೊಬ್ಬರಿ",
     enName: "Copra",
     iconKind: "generic",
   },
   {
-    match: (c) => c.includes("coconut"),
+    keys: ["tender coconut"],
+    knName: "ಎಳನೀರು",
+    enName: "Tender Coconut",
+    iconKind: "generic",
+  },
+  {
+    keys: ["coconut"],
     knName: "ತೆಂಗಿನಕಾಯಿ",
     enName: "Coconut",
     iconKind: "generic",
   },
+  { keys: ["onion"], knName: "ಈರುಳ್ಳಿ", enName: "Onion", iconKind: "generic" },
   {
-    match: (c) => c.includes("onion"),
-    knName: "ಈರುಳ್ಳಿ",
-    enName: "Onion",
+    keys: ["sweet potato"],
+    knName: "ಗೆಣಸು",
+    enName: "Sweet Potato",
     iconKind: "generic",
   },
+  { keys: ["potato"], knName: "ಆಲೂಗಡ್ಡೆ", enName: "Potato", iconKind: "generic" },
+  { keys: ["banana"], knName: "ಬಾಳೆಹಣ್ಣು", enName: "Banana", iconKind: "generic" },
   {
-    match: (c) => c.includes("potato"),
-    knName: "ಆಲೂಗಡ್ಡೆ",
-    enName: "Potato",
-    iconKind: "generic",
-  },
-  {
-    match: (c) => c.includes("banana"),
-    knName: "ಬಾಳೆಹಣ್ಣು",
-    enName: "Banana",
-    iconKind: "generic",
-  },
-  {
-    match: (c) => c.includes("jaggery"),
+    keys: ["gur(jaggery)", "jaggery", "gur"],
     knName: "ಬೆಲ್ಲ",
     enName: "Jaggery",
     iconKind: "generic",
   },
   {
-    match: (c) => c.includes("groundnut") || c.includes("ground nut"),
-    knName: "ಕಡಲೆಕಾಯಿ",
+    keys: ["ground nut seed", "groundnut", "peanut"],
+    knName: "ಕಡಲೆಕಾಯಿ ಬೀಜ",
     enName: "Groundnut",
     iconKind: "generic",
   },
+  { keys: ["turmeric"], knName: "ಅರಿಶಿನ", enName: "Turmeric", iconKind: "generic" },
   {
-    match: (c) => c.includes("turmeric"),
-    knName: "ಅರಿಶಿನ",
-    enName: "Turmeric",
-    iconKind: "generic",
-  },
-  {
-    match: (c) => c.includes("green chilli"),
+    keys: ["green chilli", "green chillies"],
     knName: "ಹಸಿ ಮೆಣಸಿನಕಾಯಿ",
     enName: "Green Chilli",
     iconKind: "chilli",
   },
   {
-    match: (c) => c.includes("dry chilli") || c.includes("chilli"),
+    keys: ["dry chillies", "dry chilli", "red chillies"],
     knName: "ಒಣ ಮೆಣಸಿನಕಾಯಿ",
-    enName: "Dry Chilli",
+    enName: "Dry Chillies",
     iconKind: "chilli",
   },
   {
-    match: (c) => c.includes("sugarcane"),
-    knName: "ಕಬ್ಬು",
-    enName: "Sugarcane",
-    iconKind: "paddy",
+    keys: ["chilly capsicum", "bajji chilli"],
+    knName: "ಬಜ್ಜಿ ಮೆಣಸಿನಕಾಯಿ",
+    enName: "Chilly Capsicum",
+    iconKind: "chilli",
   },
   {
-    match: (c) => c.includes("wheat"),
-    knName: "ಗೋಧಿ",
-    enName: "Wheat",
-    iconKind: "rice",
+    keys: ["capsicum", "bell pepper"],
+    knName: "ದಪ್ಪ ಮೆಣಸಿನಕಾಯಿ",
+    enName: "Capsicum",
+    iconKind: "chilli",
   },
+  { keys: ["sugarcane"], knName: "ಕಬ್ಬು", enName: "Sugarcane", iconKind: "paddy" },
+  { keys: ["wheat"], knName: "ಗೋಧಿ", enName: "Wheat", iconKind: "rice" },
+  { keys: ["lint", "cotton lint"], knName: "ಹತ್ತಿ ನಾರು", enName: "Cotton Lint", iconKind: "generic" },
+  { keys: ["cotton"], knName: "ಹತ್ತಿ", enName: "Cotton", iconKind: "generic" },
   {
-    match: (c) => c.includes("cotton"),
-    knName: "ಹತ್ತಿ",
-    enName: "Cotton",
+    keys: ["bunch beans", "cluster beans"],
+    knName: "ಗೋರಿಕಾಯಿ",
+    enName: "Bunch Beans",
     iconKind: "generic",
   },
+  { keys: ["beans", "french beans"], knName: "ಹುರುಳಿಕಾಯಿ", enName: "Beans", iconKind: "generic" },
   {
-    match: (c) => c.includes("beans"),
-    knName: "ಹುರುಳಿಕಾಯಿ",
-    enName: "Beans",
-    iconKind: "generic",
-  },
-  {
-    match: (c) => c.includes("coriander"),
+    keys: ["coriander(leaves)", "coriander leaves", "cilantro"],
     knName: "ಕೊತ್ತಂಬರಿ ಸೊಪ್ಪು",
-    enName: "Coriander",
+    enName: "Coriander Leaves",
     iconKind: "generic",
   },
   {
-    match: (c) => c.includes("red gram") || c.includes("arhar") || c.includes("tur"),
+    keys: ["corriander seed", "coriander seed", "coriander seeds"],
+    knName: "ಧನಿಯಾ ಬೀಜ",
+    enName: "Coriander Seed",
+    iconKind: "generic",
+  },
+  {
+    keys: ["red gram split/arhar dal/tur dal", "tur dal", "toor dal", "arhar dal"],
     knName: "ತೊಗರಿ ಬೇಳೆ",
-    enName: "Red Gram",
+    enName: "Tur Dal",
     iconKind: "generic",
   },
   {
-    match: (c) => c.includes("sesamum") || c.includes("sesame"),
+    keys: ["red gram/arhar/tur(whole)", "red gram", "arhar", "tur whole"],
+    knName: "ತೊಗರಿ ಕಾಳು",
+    enName: "Red Gram Whole",
+    iconKind: "generic",
+  },
+  {
+    keys: ["sesamum(sesame,gingelly,til)", "sesamum", "sesame", "gingelly", "til"],
     knName: "ಎಳ್ಳು",
     enName: "Sesamum",
     iconKind: "generic",
   },
   {
-    match: (c) => c.includes("tamarind"),
-    knName: "ಹುಣಸೆಹಣ್ಣು",
-    enName: "Tamarind",
+    keys: ["tamarind seed"],
+    knName: "ಹುಣಸೆ ಬೀಜ",
+    enName: "Tamarind Seed",
     iconKind: "generic",
   },
   {
-    match: (c) => c.includes("arecanut"),
+    keys: ["tamarind fruit", "tamarind"],
+    knName: "ಹುಣಸೆಹಣ್ಣು",
+    enName: "Tamarind Fruit",
+    iconKind: "generic",
+  },
+  {
+    keys: ["arecanut(betelnut/supari)", "arecanut", "betelnut", "supari"],
     knName: "ಅಡಿಕೆ",
     enName: "Arecanut",
     iconKind: "generic",
   },
+  {
+    keys: ["white pumpkin", "ash gourd", "winter melon"],
+    knName: "ಬಿಳಿ ಕುಂಬಳಕಾಯಿ",
+    enName: "White Pumpkin",
+    iconKind: "generic",
+  },
+  {
+    keys: ["sweet pumpkin", "pumpkin"],
+    knName: "ಸಿಹಿ ಕುಂಬಳಕಾಯಿ",
+    enName: "Sweet Pumpkin",
+    iconKind: "generic",
+  },
+  {
+    keys: ["alasande gram", "alasande"],
+    knName: "ಅಲಸಂದೆ ಕಾಳು",
+    enName: "Alasande Gram",
+    iconKind: "generic",
+  },
+  {
+    keys: ["alsandikai"],
+    knName: "ಅಲಸಂದೆ ಕಾಯಿ",
+    enName: "Alsandikai",
+    iconKind: "generic",
+  },
+  { keys: ["apple"], knName: "ಸೇಬು", enName: "Apple", iconKind: "generic" },
+  {
+    keys: ["avare dal"],
+    knName: "ಅವರೆ ಬೇಳೆ",
+    enName: "Avare Dal",
+    iconKind: "generic",
+  },
+  {
+    keys: ["chapparad avare"],
+    knName: "ಚಪ್ಪರದ ಅವರೆ",
+    enName: "Chapparad Avare",
+    iconKind: "generic",
+  },
+  {
+    keys: ["green avare(w)", "green avare", "avare"],
+    knName: "ಹಸಿ ಅವರೆಕಾಯಿ",
+    enName: "Green Avare",
+    iconKind: "generic",
+  },
+  {
+    keys: ["bajra(pearl millet/cumbu)", "bajra", "pearl millet", "cumbu"],
+    knName: "ಸಜ್ಜೆ",
+    enName: "Bajra",
+    iconKind: "paddy",
+  },
+  { keys: ["beetroot"], knName: "ಬೀಟ್‌ರೂಟ್", enName: "Beetroot", iconKind: "generic" },
+  {
+    keys: ["bengal gram dal(chana dal)", "chana dal", "bengal gram dal"],
+    knName: "ಕಡಲೆ ಬೇಳೆ",
+    enName: "Chana Dal",
+    iconKind: "generic",
+  },
+  {
+    keys: ["bengal gram(gram)(whole)", "bengal gram", "chickpea"],
+    knName: "ಕಡಲೆಕಾಳು",
+    enName: "Bengal Gram",
+    iconKind: "generic",
+  },
+  {
+    keys: ["bitter gourd", "karela"],
+    knName: "ಹಾಗಲಕಾಯಿ",
+    enName: "Bitter Gourd",
+    iconKind: "generic",
+  },
+  {
+    keys: ["black gram dal(urd dal)", "black gram dal", "urd dal", "urad dal"],
+    knName: "ಉದ್ದಿನ ಬೇಳೆ",
+    enName: "Urad Dal",
+    iconKind: "generic",
+  },
+  {
+    keys: ["black gram(urd beans)(whole)", "black gram", "urd beans"],
+    knName: "ಉದ್ದಿನ ಕಾಳು",
+    enName: "Black Gram",
+    iconKind: "generic",
+  },
+  {
+    keys: ["black pepper", "pepper"],
+    knName: "ಕಾಳುಮೆಣಸು",
+    enName: "Black Pepper",
+    iconKind: "generic",
+  },
+  {
+    keys: ["borehannu", "indian jujube", "ber"],
+    knName: "ಬೋರೆಹಣ್ಣು",
+    enName: "Borehannu",
+    iconKind: "generic",
+  },
+  {
+    keys: ["bottle gourd", "lauki", "sorakkai"],
+    knName: "ಸೋರೆಕಾಯಿ",
+    enName: "Bottle Gourd",
+    iconKind: "generic",
+  },
+  {
+    keys: ["brinjal", "eggplant", "aubergine"],
+    knName: "ಬದನೆಕಾಯಿ",
+    enName: "Brinjal",
+    iconKind: "generic",
+  },
+  { keys: ["cabbage"], knName: "ಎಲೆಕೋಸು", enName: "Cabbage", iconKind: "generic" },
+  { keys: ["carrot"], knName: "ಕ್ಯಾರೆಟ್", enName: "Carrot", iconKind: "generic" },
+  {
+    keys: ["cauliflower"],
+    knName: "ಹೂಕೋಸು",
+    enName: "Cauliflower",
+    iconKind: "generic",
+  },
+  {
+    keys: ["chennangi dal", "masoor dal"],
+    knName: "ಚನ್ನಂಗಿ ಬೇಳೆ",
+    enName: "Chennangi Dal",
+    iconKind: "generic",
+  },
+  {
+    keys: ["chikoos(sapota)", "sapota", "chikoo"],
+    knName: "ಸಪೋಟ",
+    enName: "Sapota",
+    iconKind: "generic",
+  },
+  {
+    keys: ["chrysanthemum(loose)", "chrysanthemum"],
+    knName: "ಸೇವಂತಿಗೆ ಹೂವು",
+    enName: "Chrysanthemum",
+    iconKind: "generic",
+  },
+  {
+    keys: ["cowpea(lobia/karamani)", "cowpea", "lobia", "karamani"],
+    knName: "ಲೋಬಿಯಾ / ಅಲಸಂದೆ",
+    enName: "Cowpea (Lobia)",
+    iconKind: "generic",
+  },
+  {
+    keys: ["cowpea(veg)"],
+    knName: "ಹಸಿ ಅಲಸಂದೆ ಕಾಯಿ",
+    enName: "Cowpea (Veg)",
+    iconKind: "generic",
+  },
+  {
+    keys: ["cucumbar(kheera)", "cucumber", "kheera"],
+    knName: "ಸೌತೆಕಾಯಿ",
+    enName: "Cucumber",
+    iconKind: "generic",
+  },
+  {
+    keys: ["drumstick", "moringa"],
+    knName: "ನುಗ್ಗೆಕಾಯಿ",
+    enName: "Drumstick",
+    iconKind: "generic",
+  },
+  {
+    keys: ["dry grapes", "raisins"],
+    knName: "ಒಣ ದ್ರಾಕ್ಷಿ",
+    enName: "Dry Grapes",
+    iconKind: "generic",
+  },
+  { keys: ["grapes"], knName: "ದ್ರಾಕ್ಷಿ", enName: "Grapes", iconKind: "generic" },
+  {
+    keys: ["elephant yam(suran)/amorphophallus", "elephant yam", "suran"],
+    knName: "ಸುವರ್ಣ ಗೆಡ್ಡೆ",
+    enName: "Elephant Yam",
+    iconKind: "generic",
+  },
+  {
+    keys: ["foxtail millet(navane)", "foxtail millet", "navane"],
+    knName: "ನವಣೆ",
+    enName: "Foxtail Millet",
+    iconKind: "paddy",
+  },
+  { keys: ["garlic"], knName: "ಬೆಳ್ಳುಳ್ಳಿ", enName: "Garlic", iconKind: "generic" },
+  {
+    keys: ["ginger(dry)", "dry ginger"],
+    knName: "ಒಣ ಶುಂಠಿ",
+    enName: "Dry Ginger",
+    iconKind: "generic",
+  },
+  {
+    keys: ["ginger(green)", "green ginger", "ginger"],
+    knName: "ಹಸಿ ಶುಂಠಿ",
+    enName: "Green Ginger",
+    iconKind: "generic",
+  },
+  {
+    keys: ["green gram dal(moong dal)", "moong dal", "green gram dal"],
+    knName: "ಹೆಸರು ಬೇಳೆ",
+    enName: "Moong Dal",
+    iconKind: "generic",
+  },
+  {
+    keys: ["green gram(moong)(whole)", "green gram", "moong"],
+    knName: "ಹೆಸರು ಕಾಳು",
+    enName: "Green Gram",
+    iconKind: "generic",
+  },
+  {
+    keys: ["green peas"],
+    knName: "ಹಸಿ ಬಟಾಣಿ",
+    enName: "Green Peas",
+    iconKind: "generic",
+  },
+  {
+    keys: ["peas wet"],
+    knName: "ಬಟಾಣಿ ಕಾಯಿ",
+    enName: "Peas Wet",
+    iconKind: "generic",
+  },
+  { keys: ["guava"], knName: "ಸೀಬೆಹಣ್ಣು", enName: "Guava", iconKind: "generic" },
+  {
+    keys: ["jowar(sorghum)", "jowar", "sorghum"],
+    knName: "ಜೋಳ",
+    enName: "Jowar",
+    iconKind: "paddy",
+  },
+  {
+    keys: ["karbuja(musk melon)", "musk melon", "muskmelon", "karbuja"],
+    knName: "ಕರಬೂಜ",
+    enName: "Musk Melon",
+    iconKind: "generic",
+  },
+  {
+    keys: ["knool khol", "knol khol", "kohlrabi"],
+    knName: "ನವಿಲುಕೋಸು",
+    enName: "Knol Khol",
+    iconKind: "generic",
+  },
+  {
+    keys: ["kulthi(horse gram)", "horse gram", "kulthi"],
+    knName: "ಹುರುಳಿ ಕಾಳು",
+    enName: "Horse Gram",
+    iconKind: "generic",
+  },
+  {
+    keys: ["ladies finger", "okra", "bhindi"],
+    knName: "ಬೆಂಡೆಕಾಯಿ",
+    enName: "Ladies Finger",
+    iconKind: "generic",
+  },
+  {
+    keys: ["leafy vegetable", "greens", "soppu"],
+    knName: "ಸೊಪ್ಪು ತರಕಾರಿ",
+    enName: "Leafy Vegetable",
+    iconKind: "generic",
+  },
+  {
+    keys: ["mousambi(sweet lime)", "mousambi", "mosambi", "sweet lime"],
+    knName: "ಮೂಸಂಬಿ",
+    enName: "Mosambi",
+    iconKind: "generic",
+  },
+  { keys: ["lime", "lemon"], knName: "ನಿಂಬೆಹಣ್ಣು", enName: "Lime", iconKind: "generic" },
+  {
+    keys: ["marigold(calcutta)", "marigold"],
+    knName: "ಚೆಂಡು ಹೂವು",
+    enName: "Marigold",
+    iconKind: "generic",
+  },
+  {
+    keys: ["mataki", "moth bean", "matki"],
+    knName: "ಮಡಿಕೆ ಕಾಳು",
+    enName: "Mataki",
+    iconKind: "generic",
+  },
+  {
+    keys: ["methi seeds", "fenugreek seeds"],
+    knName: "ಮೆಂತ್ಯ ಬೀಜ",
+    enName: "Methi Seeds",
+    iconKind: "generic",
+  },
+  {
+    keys: ["mustard", "mustard seed"],
+    knName: "ಸಾಸಿವೆ",
+    enName: "Mustard",
+    iconKind: "generic",
+  },
+  { keys: ["orange"], knName: "ಕಿತ್ತಳೆ ಹಣ್ಣು", enName: "Orange", iconKind: "generic" },
+  { keys: ["papaya"], knName: "ಪಪ್ಪಾಯಿ", enName: "Papaya", iconKind: "generic" },
+  {
+    keys: ["pineapple"],
+    knName: "ಅನಾನಸ್",
+    enName: "Pineapple",
+    iconKind: "generic",
+  },
+  {
+    keys: ["pomegranate"],
+    knName: "ದಾಳಿಂಬೆ",
+    enName: "Pomegranate",
+    iconKind: "generic",
+  },
+  { keys: ["raddish", "radish"], knName: "ಮೂಲಂಗಿ", enName: "Radish", iconKind: "generic" },
+  {
+    keys: ["ridgeguard(tori)", "ridgeguard", "ridge gourd", "tori"],
+    knName: "ಹೀರೆಕಾಯಿ",
+    enName: "Ridge Gourd",
+    iconKind: "generic",
+  },
+  {
+    keys: ["rose(loose))", "rose(loose)", "rose"],
+    knName: "ಗುಲಾಬಿ ಹೂವು",
+    enName: "Rose",
+    iconKind: "generic",
+  },
+  {
+    keys: ["safflower"],
+    knName: "ಕುಸುಬೆ",
+    enName: "Safflower",
+    iconKind: "generic",
+  },
+  {
+    keys: ["same/savi", "same", "savi", "little millet"],
+    knName: "ಸಾಮೆ",
+    enName: "Same / Little Millet",
+    iconKind: "paddy",
+  },
+  {
+    keys: ["seemebadnekai", "chayote", "chow chow"],
+    knName: "ಸೀಮೆ ಬದನೆಕಾಯಿ",
+    enName: "Seemebadnekai",
+    iconKind: "generic",
+  },
+  {
+    keys: ["seetapal", "custard apple", "sitaphal"],
+    knName: "ಸೀತಾಫಲ",
+    enName: "Seetapal",
+    iconKind: "generic",
+  },
+  {
+    keys: ["snakeguard", "snake gourd"],
+    knName: "ಪಡವಲಕಾಯಿ",
+    enName: "Snake Gourd",
+    iconKind: "generic",
+  },
+  {
+    keys: ["soyabean", "soybean"],
+    knName: "ಸೋಯಾಬೀನ್",
+    enName: "Soyabean",
+    iconKind: "generic",
+  },
+  {
+    keys: ["sunflower/sunflower seed", "sunflower seed", "sunflower"],
+    knName: "ಸೂರ್ಯಕಾಂತಿ ಬೀಜ",
+    enName: "Sunflower Seed",
+    iconKind: "generic",
+  },
+  {
+    keys: ["thogrikai"],
+    knName: "ಹಸಿ ತೊಗರಿಕಾಯಿ",
+    enName: "Thogrikai",
+    iconKind: "generic",
+  },
+  {
+    keys: ["thondekai", "ivy gourd", "tindora"],
+    knName: "ತೊಂಡೆಕಾಯಿ",
+    enName: "Thondekai",
+    iconKind: "generic",
+  },
+  {
+    keys: ["water melon", "watermelon"],
+    knName: "ಕಲ್ಲಂಗಡಿ",
+    enName: "Watermelon",
+    iconKind: "generic",
+  },
 ];
+
+function normalizeCropLookupKey(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+function stripCropParentheses(raw: string): string {
+  return normalizeCropLookupKey(raw)
+    .replace(/[()]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const EXACT_CROP_LABEL_MAP = new Map<string, CropLabelDef>();
+const SORTED_CROP_KEY_ENTRIES: Array<{ key: string; def: CropLabelDef }> = [];
+
+for (const def of CROP_LABEL_DEFS) {
+  for (const rawKey of def.keys) {
+    const exact = normalizeCropLookupKey(rawKey);
+    const stripped = stripCropParentheses(rawKey);
+    if (exact && !EXACT_CROP_LABEL_MAP.has(exact)) {
+      EXACT_CROP_LABEL_MAP.set(exact, def);
+      SORTED_CROP_KEY_ENTRIES.push({ key: exact, def });
+    }
+    if (stripped && !EXACT_CROP_LABEL_MAP.has(stripped)) {
+      EXACT_CROP_LABEL_MAP.set(stripped, def);
+      SORTED_CROP_KEY_ENTRIES.push({ key: stripped, def });
+    }
+  }
+}
+
+// Match longer specific phrases first so compound names ("white pumpkin",
+// "tender coconut", "dry grapes", "sweet potato") never hit shorter names.
+SORTED_CROP_KEY_ENTRIES.sort((a, b) => b.key.length - a.key.length);
 
 /**
  * Resolves a dynamic commodity name into Kannada + English display labels and icon type.
@@ -1411,8 +1813,18 @@ export function getCropDisplay(
   commodity: string,
   locale: Locale
 ): CropDisplayInfo {
-  const normalized = commodity.trim().toLowerCase();
-  const entry = KNOWN_CROP_LABELS.find((item) => item.match(normalized));
+  const normalized = normalizeCropLookupKey(commodity);
+  const stripped = stripCropParentheses(commodity);
+
+  const entry =
+    EXACT_CROP_LABEL_MAP.get(normalized) ??
+    EXACT_CROP_LABEL_MAP.get(stripped) ??
+    SORTED_CROP_KEY_ENTRIES.find(
+      ({ key }) =>
+        normalized.includes(key) ||
+        stripped.includes(key) ||
+        (stripped.length >= 4 && key.includes(stripped))
+    )?.def;
 
   if (!entry) {
     const formattedEnglish = commodity.replace(/\s+/g, " ").trim();

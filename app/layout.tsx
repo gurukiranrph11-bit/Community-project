@@ -9,14 +9,16 @@ import "./globals.css";
 
 const notoSansKannada = Noto_Sans_Kannada({
   subsets: ["kannada", "latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-noto-kannada",
+  weight: ["400", "500", "600", "700"],
+  style: ["normal"],
+  variable: "--font-kannada",
   display: "swap",
 });
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700"],
+  style: ["normal"],
   variable: "--font-jakarta",
   display: "swap",
 });

@@ -25,6 +25,13 @@ function normalizeCommodityKey(raw: string): string {
     .replace(/\s+/g, " ");
 }
 
+function stripParenthesesKey(raw: string): string {
+  return normalizeCommodityKey(raw)
+    .replace(/[()]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 const KANNADA_ALIAS_TO_SLUG: Record<string, string> = {
   "ಅಕ್ಕಿ": "rice",
   "ಭತ್ತ": "paddy",
@@ -33,11 +40,14 @@ const KANNADA_ALIAS_TO_SLUG: Record<string, string> = {
   "ಮೆಕ್ಕೆಜೋಳ": "maize",
   "ಕೊಬ್ಬರಿ": "copra",
   "ತೆಂಗಿನಕಾಯಿ": "coconut",
+  "ಎಳನೀರು": "tender-coconut",
   "ಈರುಳ್ಳಿ": "onion",
   "ಆಲೂಗಡ್ಡೆ": "potato",
+  "ಗೆಣಸು": "sweet-potato",
   "ಬಾಳೆಹಣ್ಣು": "banana",
   "ಬೆಲ್ಲ": "jaggery",
   "ಕಡಲೆಕಾಯಿ": "groundnut",
+  "ಕಡಲೆಕಾಯಿ ಬೀಜ": "groundnut",
   "ಅರಿಶಿನ": "turmeric",
   "ಹಸಿ ಮೆಣಸಿನಕಾಯಿ": "green-chilli",
   "ಒಣ ಮೆಣಸಿನಕಾಯಿ": "dry-chillies",
@@ -47,10 +57,12 @@ const KANNADA_ALIAS_TO_SLUG: Record<string, string> = {
   "ಹುರುಳಿಕಾಯಿ": "beans",
   "ಕೊತ್ತಂಬರಿ ಸೊಪ್ಪು": "coriander-leaves",
   "ತೊಗರಿ ಬೇಳೆ": "red-gram-dal",
+  "ತೊಗರಿ ಕಾಳು": "red-gram-whole",
   "ಎಳ್ಳು": "sesamum",
   "ಹುಣಸೆಹಣ್ಣು": "tamarind-fruit",
+  "ಹುಣಸೆ ಬೀಜ": "tamarind-seed",
   "ಅಡಿಕೆ": "arecanut",
-  "ಬೂದುಗುಂಬಳಕಾಯಿ": "white-pumpkin",
+  "ಬಿಳಿ ಕುಂಬಳಕಾಯಿ": "white-pumpkin",
   "ಸಿಹಿ ಕುಂಬಳಕಾಯಿ": "sweet-pumpkin",
 };
 
@@ -61,11 +73,15 @@ for (const item of cropImageCatalog) {
   const keys = [item.commodity, ...(item.aliases || [])];
   for (const rawKey of keys) {
     const key = normalizeCommodityKey(rawKey);
-    if (!key) continue;
-    if (!exactAliasToSlug.has(key)) {
+    const stripped = stripParenthesesKey(rawKey);
+    if (key && !exactAliasToSlug.has(key)) {
       exactAliasToSlug.set(key, item.slug);
+      sortedSubstringAliases.push({ alias: key, slug: item.slug });
     }
-    sortedSubstringAliases.push({ alias: key, slug: item.slug });
+    if (stripped && !exactAliasToSlug.has(stripped)) {
+      exactAliasToSlug.set(stripped, item.slug);
+      sortedSubstringAliases.push({ alias: stripped, slug: item.slug });
+    }
   }
 }
 
@@ -88,6 +104,7 @@ sortedSubstringAliases.sort((a, b) => b.alias.length - a.alias.length);
  */
 export function getCropImage(commodity: string): CropImageAsset {
   const normalized = normalizeCommodityKey(commodity);
+  const stripped = stripParenthesesKey(commodity);
   if (!normalized) {
     return {
       slug: "default-crop",
@@ -96,11 +113,15 @@ export function getCropImage(commodity: string): CropImageAsset {
     };
   }
 
-  let matchedSlug = exactAliasToSlug.get(normalized);
+  let matchedSlug =
+    exactAliasToSlug.get(normalized) ?? exactAliasToSlug.get(stripped);
 
   if (!matchedSlug) {
     const found = sortedSubstringAliases.find(
-      ({ alias }) => normalized.includes(alias) || alias.includes(normalized)
+      ({ alias }) =>
+        normalized.includes(alias) ||
+        stripped.includes(alias) ||
+        (stripped.length >= 4 && alias.includes(stripped))
     );
     matchedSlug = found?.slug;
   }
