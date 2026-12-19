@@ -3,6 +3,31 @@ import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import { getAllAudioBase64 } from "google-tts-api";
 
 const MAX_TEXT_LENGTH = 1500;
+const MAX_CACHE_ENTRIES = 120;
+
+// Module-level in-memory MP3 cache keyed by `${lang}:${text}` for instant replay
+const ttsAudioCache = new Map<string, Uint8Array>();
+
+function getCachedAudio(key: string): Uint8Array | null {
+  const hit = ttsAudioCache.get(key);
+  if (!hit) return null;
+  // Refresh LRU recency
+  ttsAudioCache.delete(key);
+  ttsAudioCache.set(key, hit);
+  return hit;
+}
+
+function setCachedAudio(key: string, bytes: Uint8Array): void {
+  if (ttsAudioCache.has(key)) {
+    ttsAudioCache.delete(key);
+  } else if (ttsAudioCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = ttsAudioCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      ttsAudioCache.delete(oldestKey);
+    }
+  }
+  ttsAudioCache.set(key, bytes);
+}
 
 async function synthesizeWithEdgeTts(
   text: string,
@@ -11,8 +36,8 @@ async function synthesizeWithEdgeTts(
   const voiceName =
     lang === "en" ? "en-IN-NeerjaNeural" : "kn-IN-SapnaNeural";
   const tts = new MsEdgeTTS({
-    connectionTimeoutMs: 7000,
-    synthesisTimeoutMs: 12000,
+    connectionTimeoutMs: 4000,
+    synthesisTimeoutMs: 5000,
   });
 
   try {
@@ -20,7 +45,7 @@ async function synthesizeWithEdgeTts(
       voiceName,
       OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3
     );
-    const { audioStream } = tts.toStream(text, { rate: "-8%" });
+    const { audioStream } = tts.toStream(text, { rate: "-6%" });
     const chunks: Buffer[] = [];
     for await (const chunk of audioStream) {
       chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
@@ -43,7 +68,7 @@ async function synthesizeWithGoogleTts(
     lang,
     slow: false,
     splitPunct: "।,.;!?",
-    timeout: 8000,
+    timeout: 4000,
   });
   if (!Array.isArray(parts) || parts.length === 0) {
     throw new Error("google-tts-api returned no audio parts");
@@ -69,6 +94,18 @@ export async function GET(request: NextRequest) {
   }
 
   const text = rawText.slice(0, MAX_TEXT_LENGTH);
+  const cacheKey = `${lang}:${text}`;
+  const cached = getCachedAudio(cacheKey);
+  if (cached) {
+    return new NextResponse(new Uint8Array(cached), {
+      status: 200,
+      headers: {
+        "Content-Type": "audio/mpeg",
+        "Cache-Control": "public, max-age=3600",
+        "X-TTS-Cache": "HIT",
+      },
+    });
+  }
 
   try {
     let audioBuffer: Buffer;
@@ -77,26 +114,31 @@ export async function GET(request: NextRequest) {
     } catch (edgeError) {
       console.warn(
         "msedge-tts synthesis failed, falling back to google-tts-api:",
-        edgeError instanceof Error ? edgeError.message : edgeError
+        edgeError instanceof Error ? edgeError.message : errMsg(edgeError)
       );
       audioBuffer = await synthesizeWithGoogleTts(text, lang);
     }
 
-    return new NextResponse(new Uint8Array(audioBuffer), {
+    const bytes = new Uint8Array(audioBuffer);
+    setCachedAudio(cacheKey, bytes);
+
+    return new NextResponse(new Uint8Array(bytes), {
       status: 200,
       headers: {
         "Content-Type": "audio/mpeg",
         "Cache-Control": "public, max-age=3600",
+        "X-TTS-Cache": "MISS",
       },
     });
   } catch (err) {
-    console.error(
-      "Both TTS providers failed:",
-      err instanceof Error ? err.message : err
-    );
+    console.error("Both TTS providers failed:", errMsg(err));
     return NextResponse.json(
       { error: "Failed to synthesize speech audio" },
       { status: 500 }
     );
   }
+}
+
+function errMsg(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }

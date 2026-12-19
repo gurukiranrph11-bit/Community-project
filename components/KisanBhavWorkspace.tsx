@@ -99,6 +99,8 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     registerLoadHandler,
     isVoicePlaying,
     setIsVoicePlaying,
+    isVoiceLoading,
+    setIsVoiceLoading,
     registerVoiceHandler,
   } = useAuthAndSaved();
 
@@ -369,8 +371,19 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     "gps" | "voice" | null
   >(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const playbackSessionRef = useRef(0);
+  const prefetchControllerRef = useRef<AbortController | null>(null);
+  const audioBlobCacheRef = useRef<Map<string, string>>(new Map());
+  const inFlightFetchRef = useRef<Map<string, Promise<string | null>>>(
+    new Map()
+  );
 
   const stopSpeech = useCallback(() => {
+    playbackSessionRef.current += 1;
+    if (prefetchControllerRef.current) {
+      prefetchControllerRef.current.abort();
+      prefetchControllerRef.current = null;
+    }
     const activeAudio = audioRef.current;
     if (activeAudio) {
       activeAudio.onended = null;
@@ -379,8 +392,9 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
       activeAudio.currentTime = 0;
       audioRef.current = null;
     }
+    setIsVoiceLoading(false);
     setIsVoicePlaying(false);
-  }, [setIsVoicePlaying]);
+  }, [setIsVoiceLoading, setIsVoicePlaying]);
 
   useEffect(() => {
     const frameId = window.requestAnimationFrame(() => {
@@ -388,22 +402,119 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     });
     return () => {
       window.cancelAnimationFrame(frameId);
-      const activeAudio = audioRef.current;
-      if (activeAudio) {
-        activeAudio.onended = null;
-        activeAudio.onerror = null;
-        activeAudio.pause();
-        activeAudio.currentTime = 0;
-        audioRef.current = null;
-      }
-      setIsVoicePlaying(false);
+      stopSpeech();
     };
-  }, [locale, activeDestinationMandi?.market, stopSpeech, setIsVoicePlaying]);
+  }, [locale, activeDestinationMandi?.market, stopSpeech]);
+
+  useEffect(() => {
+    const cache = audioBlobCacheRef.current;
+    return () => {
+      for (const objUrl of cache.values()) {
+        URL.revokeObjectURL(objUrl);
+      }
+      cache.clear();
+    };
+  }, []);
+
+  const fetchChunkBlobUrl = useCallback(
+    (url: string, signal?: AbortSignal): Promise<string | null> => {
+      const cached = audioBlobCacheRef.current.get(url);
+      if (cached) {
+        return Promise.resolve(cached);
+      }
+
+      const pending = inFlightFetchRef.current.get(url);
+      if (pending) {
+        return pending;
+      }
+
+      const requestPromise = (async () => {
+        try {
+          const response = await fetch(url, { signal });
+          if (!response.ok) return null;
+          const blob = await response.blob();
+          if (blob.size === 0) return null;
+          const objectUrl = URL.createObjectURL(blob);
+          audioBlobCacheRef.current.set(url, objectUrl);
+          return objectUrl;
+        } catch {
+          return null;
+        } finally {
+          inFlightFetchRef.current.delete(url);
+        }
+      })();
+
+      inFlightFetchRef.current.set(url, requestPromise);
+      return requestPromise;
+    },
+    []
+  );
+
+  const playChunksSequentially = useCallback(
+    async (urls: string[], sessionId: number) => {
+      for (let index = 0; index < urls.length; index += 1) {
+        if (sessionId !== playbackSessionRef.current) return;
+
+        const signal = prefetchControllerRef.current?.signal;
+        if (index + 1 < urls.length) {
+          void fetchChunkBlobUrl(urls[index + 1], signal);
+        }
+
+        const currentUrl = urls[index];
+        if (!audioBlobCacheRef.current.has(currentUrl)) {
+          setIsVoiceLoading(true);
+        }
+
+        const blobUrl = await fetchChunkBlobUrl(currentUrl, signal);
+        if (sessionId !== playbackSessionRef.current) return;
+
+        if (!blobUrl) {
+          stopSpeech();
+          return;
+        }
+
+        const finishedNormally = await new Promise<boolean>((resolve) => {
+          const audio = new Audio(blobUrl);
+          audioRef.current = audio;
+
+          const finish = (ok: boolean) => {
+            audio.onended = null;
+            audio.onerror = null;
+            if (audioRef.current === audio) {
+              audioRef.current = null;
+            }
+            resolve(ok);
+          };
+
+          audio.onended = () => finish(true);
+          audio.onerror = () => finish(false);
+
+          setIsVoiceLoading(false);
+          setIsVoicePlaying(true);
+
+          audio.play().catch(() => finish(false));
+        });
+
+        if (!finishedNormally || sessionId !== playbackSessionRef.current) {
+          if (sessionId === playbackSessionRef.current) {
+            stopSpeech();
+          }
+          return;
+        }
+      }
+
+      if (sessionId === playbackSessionRef.current) {
+        setIsVoiceLoading(false);
+        setIsVoicePlaying(false);
+      }
+    },
+    [fetchChunkBlobUrl, setIsVoiceLoading, setIsVoicePlaying, stopSpeech]
+  );
 
   const handleToggleVoiceReadout = useCallback(async () => {
     if (typeof window === "undefined") return;
 
-    if (isVoicePlaying) {
+    if (isVoicePlaying || isVoiceLoading) {
       stopSpeech();
       return;
     }
@@ -414,23 +525,33 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
       return;
     }
 
+    // Show immediate loading feedback while verifying auth and fetching Chunk 1
+    setIsVoiceLoading(true);
+
     const {
       data: { user: verifiedUser },
       error: authError,
     } = await supabase.auth.getUser();
 
     if (authError || !verifiedUser) {
+      setIsVoiceLoading(false);
       setAuthPromptReason("voice");
       return;
     }
 
     const bestMarketMandi = bestMandi ?? activeDestinationMandi;
-    if (!bestMarketMandi) return;
+    if (!bestMarketMandi) {
+      setIsVoiceLoading(false);
+      return;
+    }
 
     const lowestMarketMandi =
       rankedMandis[rankedMandis.length - 1] ?? bestMarketMandi;
 
     stopSpeech();
+    const sessionId = ++playbackSessionRef.current;
+    const controller = new AbortController();
+    prefetchControllerRef.current = controller;
 
     const fullName =
       (verifiedUser.user_metadata?.full_name as string | undefined) ||
@@ -456,68 +577,51 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
       coverageCounts.districtCount || supabaseDistricts.length || 31;
     const totalMarkets = coverageCounts.marketCount || rankedMandis.length || 1;
 
-    const spokenText = t.routing.voiceSummaryText({
-      farmerName: fullName,
-      totalCommodities,
-      totalDistricts,
-      totalMarkets,
-      quantityQtl,
-      cropName,
-      bestMarketName: formatMarketForLocale(
-        bestMarketMandi.market,
-        bestMarketMandi.district
-      ),
-      bestDistanceKm: bestMarketMandi.distanceKm,
-      bestNetProfit: String(Math.round(bestMarketMandi.totalNet)),
-      bestTransportCost: String(Math.round(bestMarketMandi.transportTotal)),
-      lowestMarketName: formatMarketForLocale(
-        lowestMarketMandi.market,
-        lowestMarketMandi.district
-      ),
-      lowestNetProfit: String(Math.round(lowestMarketMandi.totalNet)),
-    });
+    const chunks = t.routing
+      .voiceSummaryChunks({
+        farmerName: fullName,
+        totalCommodities,
+        totalDistricts,
+        totalMarkets,
+        quantityQtl,
+        cropName,
+        bestMarketName: formatMarketForLocale(
+          bestMarketMandi.market,
+          bestMarketMandi.district
+        ),
+        bestDistanceKm: bestMarketMandi.distanceKm,
+        bestNetProfit: String(Math.round(bestMarketMandi.totalNet)),
+        bestTransportCost: String(Math.round(bestMarketMandi.transportTotal)),
+        lowestMarketName: formatMarketForLocale(
+          lowestMarketMandi.market,
+          lowestMarketMandi.district
+        ),
+        lowestNetProfit: String(Math.round(lowestMarketMandi.totalNet)),
+      })
+      .filter((c) => c.trim().length > 0);
 
-    const url = `/api/tts?lang=${encodeURIComponent(locale)}&text=${encodeURIComponent(
-      spokenText
-    )}`;
-    const audio = new Audio(url);
-    audioRef.current = audio;
+    const chunkUrls = chunks.map(
+      (chunk) =>
+        `/api/tts?lang=${encodeURIComponent(locale)}&text=${encodeURIComponent(
+          chunk
+        )}`
+    );
 
-    audio.onended = () => {
-      if (audioRef.current === audio) {
-        audioRef.current = null;
-      }
-      setIsVoicePlaying(false);
-    };
-
-    audio.onerror = () => {
-      if (audioRef.current === audio) {
-        audioRef.current = null;
-      }
-      setIsVoicePlaying(false);
-    };
-
-    setIsVoicePlaying(true);
-    try {
-      await audio.play();
-    } catch {
-      if (audioRef.current === audio) {
-        audioRef.current = null;
-      }
-      setIsVoicePlaying(false);
-    }
+    void playChunksSequentially(chunkUrls, sessionId);
   }, [
     activeDestinationMandi,
     bestMandi,
     commodities.length,
     coverageCounts.districtCount,
     coverageCounts.marketCount,
+    isVoiceLoading,
     isVoicePlaying,
     locale,
+    playChunksSequentially,
     quantityQtl,
     rankedMandis,
     selectedCrop,
-    setIsVoicePlaying,
+    setIsVoiceLoading,
     stopSpeech,
     supabaseDistricts.length,
     t,

@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   Bookmark,
+  Loader2,
   LogIn,
   LogOut,
   MapPin,
@@ -28,6 +29,7 @@ export function Navbar() {
     openDrawer,
     signOut,
     isVoicePlaying,
+    isVoiceLoading,
     hasVoiceHandler,
     triggerVoiceReadout,
   } = useAuthAndSaved();
@@ -149,14 +151,23 @@ export function Navbar() {
             <button
               type="button"
               onClick={triggerVoiceReadout}
-              aria-pressed={isVoicePlaying}
+              aria-pressed={isVoicePlaying || isVoiceLoading}
               className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold shadow-sm transition-all hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 sm:px-5 sm:py-2.5 sm:text-base ${
                 isVoicePlaying
                   ? "animate-pulse border-2 border-teal-500 bg-teal-50 text-teal-950"
-                  : "border-2 border-amber-400 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-300 text-slate-950 hover:from-amber-400 hover:to-orange-400"
+                  : isVoiceLoading
+                    ? "border-2 border-amber-500 bg-amber-100 text-amber-950"
+                    : "border-2 border-amber-400 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-300 text-slate-950 hover:from-amber-400 hover:to-orange-400"
               }`}
             >
-              {isVoicePlaying ? (
+              {isVoiceLoading ? (
+                <>
+                  <Loader2 className="h-5 w-5 shrink-0 animate-spin text-amber-800" />
+                  <span className="whitespace-nowrap">
+                    {locale === "kn" ? "ಲೋಡ್ ಆಗುತ್ತಿದೆ..." : "Loading..."}
+                  </span>
+                </>
+              ) : isVoicePlaying ? (
                 <>
                   <VolumeX className="h-5 w-5 shrink-0 text-teal-700" />
                   <span className="whitespace-nowrap">ನಿಲ್ಲಿಸಿ • Stop</span>

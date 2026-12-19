@@ -47,6 +47,8 @@ interface AuthAndSavedContextValue {
   registerLoadHandler: (handler: (calc: SavedCalculation) => void) => () => void;
   isVoicePlaying: boolean;
   setIsVoicePlaying: (playing: boolean) => void;
+  isVoiceLoading: boolean;
+  setIsVoiceLoading: (loading: boolean) => void;
   hasVoiceHandler: boolean;
   registerVoiceHandler: (handler: () => void) => () => void;
   triggerVoiceReadout: () => void;
@@ -72,6 +74,7 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
   const [pendingLoad, setPendingLoad] = useState<SavedCalculation | null>(null);
   const [isVoicePlaying, setIsVoicePlaying] = useState<boolean>(false);
+  const [isVoiceLoading, setIsVoiceLoading] = useState<boolean>(false);
   const [hasVoiceHandler, setHasVoiceHandler] = useState<boolean>(false);
   const loadHandlerRef = useRef<((calc: SavedCalculation) => void) | null>(
     null
@@ -264,6 +267,8 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
       registerLoadHandler,
       isVoicePlaying,
       setIsVoicePlaying,
+      isVoiceLoading,
+      setIsVoiceLoading,
       hasVoiceHandler,
       registerVoiceHandler,
       triggerVoiceReadout,
@@ -287,6 +292,7 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
       clearPendingLoad,
       registerLoadHandler,
       isVoicePlaying,
+      isVoiceLoading,
       hasVoiceHandler,
       registerVoiceHandler,
       triggerVoiceReadout,
