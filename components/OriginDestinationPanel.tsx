@@ -19,7 +19,6 @@ import {
   Search,
   Trophy,
   Volume2,
-  VolumeX,
   WifiOff,
   X,
 } from "lucide-react";
@@ -62,8 +61,6 @@ interface OriginDestinationPanelProps {
   onSaveCalculation: () => void;
   selectedDestinationMarket: string | null;
   onSelectDestinationMarket: (market: string | null) => void;
-  isSpeaking: boolean;
-  onToggleSpeak: () => void;
   todayIso: string;
 }
 
@@ -88,8 +85,6 @@ export function OriginDestinationPanel({
   onSaveCalculation,
   selectedDestinationMarket,
   onSelectDestinationMarket,
-  isSpeaking,
-  onToggleSpeak,
   todayIso,
 }: OriginDestinationPanelProps) {
   const { locale, t } = useLanguage();
@@ -970,29 +965,6 @@ export function OriginDestinationPanel({
                 )}
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <GlassShatterButton
-                    type="button"
-                    onClick={onToggleSpeak}
-                    aria-pressed={isSpeaking}
-                    className={`inline-flex cursor-pointer items-center gap-2 rounded-2xl px-4 py-2 text-xs font-extrabold shadow-sm transition-transform hover:scale-[1.02] sm:text-sm ${
-                      isSpeaking
-                        ? "border-2 border-amber-500 bg-amber-100 text-amber-950"
-                        : "border-2 border-amber-300/80 bg-white/95 text-slate-900 hover:bg-amber-50"
-                    }`}
-                  >
-                    {isSpeaking ? (
-                      <>
-                        <VolumeX className="h-4 w-4 text-amber-700" />
-                        <span>{t.routing.stopListeningButton}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Volume2 className="h-4 w-4 text-amber-700" />
-                        <span>{t.routing.listenButton}</span>
-                      </>
-                    )}
-                  </GlassShatterButton>
-
                   <GlassShatterButton
                     type="button"
                     disabled={saveStatus === "saving"}

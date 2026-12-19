@@ -10,6 +10,8 @@ import {
   LogOut,
   MapPin,
   UserCheck,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { useAuthAndSaved } from "@/components/AuthAndSavedProvider";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -25,6 +27,9 @@ export function Navbar() {
     savedCalculations,
     openDrawer,
     signOut,
+    isVoicePlaying,
+    hasVoiceHandler,
+    triggerVoiceReadout,
   } = useAuthAndSaved();
 
   // Login page provides its own centered emblem and top-right toggle
@@ -51,7 +56,7 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border bg-cream/95 backdrop-blur-md shadow-[0_2px_10px_rgba(27,94,32,0.06)]">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:h-[72px] sm:gap-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:min-h-[72px] sm:gap-4 sm:px-6 lg:flex-nowrap lg:px-8">
         {/* Left: Emblem Logo + Title + Desktop Region Pill */}
         <Link
           href="/"
@@ -86,8 +91,8 @@ export function Navbar() {
           </div>
         </Link>
 
-        {/* Right: Liquid-Glass Auth / Profile Controls + Prominent Language Pill Toggle */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+        {/* Right: Liquid-Glass Auth / Profile Controls + Header Listen Pill + Language Toggle */}
+        <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2.5 lg:flex-nowrap">
           {!authLoading &&
             (user ? (
               <>
@@ -138,6 +143,32 @@ export function Navbar() {
                 </span>
               </Link>
             ))}
+
+          {/* Prominent Guided Voice Summary Pill (left of Kannada | English toggle) */}
+          {pathname === "/" && hasVoiceHandler && (
+            <button
+              type="button"
+              onClick={triggerVoiceReadout}
+              aria-pressed={isVoicePlaying}
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold shadow-sm transition-all hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 sm:px-5 sm:py-2.5 sm:text-base ${
+                isVoicePlaying
+                  ? "animate-pulse border-2 border-teal-500 bg-teal-50 text-teal-950"
+                  : "border-2 border-amber-400 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-300 text-slate-950 hover:from-amber-400 hover:to-orange-400"
+              }`}
+            >
+              {isVoicePlaying ? (
+                <>
+                  <VolumeX className="h-5 w-5 shrink-0 text-teal-700" />
+                  <span className="whitespace-nowrap">ನಿಲ್ಲಿಸಿ • Stop</span>
+                </>
+              ) : (
+                <>
+                  <Volume2 className="h-5 w-5 shrink-0 text-amber-950" />
+                  <span className="whitespace-nowrap">ಕೇಳಿ • Listen</span>
+                </>
+              )}
+            </button>
+          )}
 
           <div
             role="group"

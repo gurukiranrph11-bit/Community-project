@@ -97,6 +97,9 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     setFarmerProfileState,
     saveCalculation,
     registerLoadHandler,
+    isVoicePlaying,
+    setIsVoicePlaying,
+    registerVoiceHandler,
   } = useAuthAndSaved();
 
   const [rows, setRows] = useState<MandiPriceRow[]>(initialRows);
@@ -362,7 +365,6 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     [bestMandi, rankedMandis, selectedDestinationMarket]
   );
 
-  const [isSpeaking, setIsSpeaking] = useState(false);
   const [authPromptReason, setAuthPromptReason] = useState<
     "gps" | "voice" | null
   >(null);
@@ -377,8 +379,8 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
       activeAudio.currentTime = 0;
       audioRef.current = null;
     }
-    setIsSpeaking(false);
-  }, []);
+    setIsVoicePlaying(false);
+  }, [setIsVoicePlaying]);
 
   useEffect(() => {
     const frameId = window.requestAnimationFrame(() => {
@@ -394,13 +396,14 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
         activeAudio.currentTime = 0;
         audioRef.current = null;
       }
+      setIsVoicePlaying(false);
     };
-  }, [locale, activeDestinationMandi?.market, stopSpeech]);
+  }, [locale, activeDestinationMandi?.market, stopSpeech, setIsVoicePlaying]);
 
   const handleToggleVoiceReadout = useCallback(async () => {
     if (typeof window === "undefined") return;
 
-    if (isSpeaking) {
+    if (isVoicePlaying) {
       stopSpeech();
       return;
     }
@@ -421,7 +424,11 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
       return;
     }
 
-    if (!activeDestinationMandi) return;
+    const bestMarketMandi = bestMandi ?? activeDestinationMandi;
+    if (!bestMarketMandi) return;
+
+    const lowestMarketMandi =
+      rankedMandis[rankedMandis.length - 1] ?? bestMarketMandi;
 
     stopSpeech();
 
@@ -431,38 +438,44 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
       verifiedUser.email?.split("@")[0] ||
       (locale === "kn" ? "ರೈತರೇ" : "Farmer");
 
-    const roundedNetProfit = String(Math.round(activeDestinationMandi.totalNet));
-    const roundedTransportCost = String(
-      Math.round(activeDestinationMandi.transportTotal)
-    );
+    const formatMarketForLocale = (market: string, district: string) => {
+      if (locale === "kn") {
+        const rawKn =
+          t.markets[market] ??
+          (t.districts[district] ? `${t.districts[district]} ಎಪಿಎಂಸಿ` : market);
+        return rawKn.replace(/\bAPMC\b/gi, "ಎಪಿಎಂಸಿ");
+      }
+      return t.markets[market] ?? market;
+    };
 
-    let spokenText: string;
-    if (locale === "kn") {
-      const rawKnMarket =
-        t.markets[activeDestinationMandi.market] ??
-        (t.districts[activeDestinationMandi.district]
-          ? `${t.districts[activeDestinationMandi.district]} ಎಪಿಎಂಸಿ`
-          : activeDestinationMandi.market);
-      const spokenMarketKn = rawKnMarket.replace(/\bAPMC\b/gi, "ಎಪಿಎಂಸಿ");
-      spokenText = t.routing.voiceSummaryText(
-        fullName,
-        spokenMarketKn,
-        activeDestinationMandi.distanceKm,
-        roundedNetProfit,
-        roundedTransportCost
-      );
-    } else {
-      const marketEn =
-        t.markets[activeDestinationMandi.market] ??
-        activeDestinationMandi.market;
-      spokenText = t.routing.voiceSummaryText(
-        fullName,
-        marketEn,
-        activeDestinationMandi.distanceKm,
-        roundedNetProfit,
-        roundedTransportCost
-      );
-    }
+    const cropLabelRaw = getCropDisplay(selectedCrop, locale).name;
+    const cropName = cropLabelRaw.split("•")[0]?.trim() || selectedCrop;
+
+    const totalCommodities = commodities.length || 1;
+    const totalDistricts =
+      coverageCounts.districtCount || supabaseDistricts.length || 31;
+    const totalMarkets = coverageCounts.marketCount || rankedMandis.length || 1;
+
+    const spokenText = t.routing.voiceSummaryText({
+      farmerName: fullName,
+      totalCommodities,
+      totalDistricts,
+      totalMarkets,
+      quantityQtl,
+      cropName,
+      bestMarketName: formatMarketForLocale(
+        bestMarketMandi.market,
+        bestMarketMandi.district
+      ),
+      bestDistanceKm: bestMarketMandi.distanceKm,
+      bestNetProfit: String(Math.round(bestMarketMandi.totalNet)),
+      bestTransportCost: String(Math.round(bestMarketMandi.transportTotal)),
+      lowestMarketName: formatMarketForLocale(
+        lowestMarketMandi.market,
+        lowestMarketMandi.district
+      ),
+      lowestNetProfit: String(Math.round(lowestMarketMandi.totalNet)),
+    });
 
     const url = `/api/tts?lang=${encodeURIComponent(locale)}&text=${encodeURIComponent(
       spokenText
@@ -474,26 +487,47 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
       if (audioRef.current === audio) {
         audioRef.current = null;
       }
-      setIsSpeaking(false);
+      setIsVoicePlaying(false);
     };
 
     audio.onerror = () => {
       if (audioRef.current === audio) {
         audioRef.current = null;
       }
-      setIsSpeaking(false);
+      setIsVoicePlaying(false);
     };
 
-    setIsSpeaking(true);
+    setIsVoicePlaying(true);
     try {
       await audio.play();
     } catch {
       if (audioRef.current === audio) {
         audioRef.current = null;
       }
-      setIsSpeaking(false);
+      setIsVoicePlaying(false);
     }
-  }, [activeDestinationMandi, isSpeaking, locale, stopSpeech, t]);
+  }, [
+    activeDestinationMandi,
+    bestMandi,
+    commodities.length,
+    coverageCounts.districtCount,
+    coverageCounts.marketCount,
+    isVoicePlaying,
+    locale,
+    quantityQtl,
+    rankedMandis,
+    selectedCrop,
+    setIsVoicePlaying,
+    stopSpeech,
+    supabaseDistricts.length,
+    t,
+  ]);
+
+  useEffect(() => {
+    return registerVoiceHandler(() => {
+      void handleToggleVoiceReadout();
+    });
+  }, [handleToggleVoiceReadout, registerVoiceHandler]);
 
   const extraGain = useMemo(() => {
     if (!bestMandi) {
@@ -1134,8 +1168,6 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
               setFocusedMarket(mkt);
               setSaveStatus("idle");
             }}
-            isSpeaking={isSpeaking}
-            onToggleSpeak={handleToggleVoiceReadout}
             todayIso={todayIso}
           />
 

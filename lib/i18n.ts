@@ -116,13 +116,20 @@ export interface Translations {
     leftDestinationLabel: string;
     leftDestinationAutoTag: string;
     leftDestinationProfitTag: string;
-    voiceSummaryText: (
-      farmerName: string,
-      marketName: string,
-      distanceKm: number,
-      netProfit: string,
-      transportCost: string
-    ) => string;
+    voiceSummaryText: (params: {
+      farmerName: string;
+      totalCommodities: number;
+      totalDistricts: number;
+      totalMarkets: number;
+      quantityQtl: number;
+      cropName: string;
+      bestMarketName: string;
+      bestDistanceKm: number;
+      bestNetProfit: string;
+      bestTransportCost: string;
+      lowestMarketName: string;
+      lowestNetProfit: string;
+    }) => string;
   };
   controls: {
     heading: string;
@@ -437,14 +444,21 @@ export const translations: Record<Locale, Translations> = {
       leftDestinationLabel: "ಗಮ್ಯಸ್ಥಾನ (To)",
       leftDestinationAutoTag: "#1 ಅತಿ ಹೆಚ್ಚು ಲಾಭ • ಸ್ವಯಂ-ಆಯ್ಕೆ",
       leftDestinationProfitTag: "ಅತಿ ಹೆಚ್ಚು ಲಾಭ",
-      voiceSummaryText: (
-        farmerName: string,
-        marketName: string,
-        distanceKm: number,
-        netProfit: string,
-        transportCost: string
-      ) =>
-        `ನಮಸ್ಕಾರ ${farmerName}, ಇಂದು ನಿಮ್ಮ ಬೆಳೆಗೆ ಅತಿ ಹೆಚ್ಚು ಲಾಭ ನೀಡುವ ಮಾರುಕಟ್ಟೆ ${marketName}. ದೂರ ${distanceKm} ಕಿಲೋಮೀಟರ್. ನಿವ್ವಳ ಲಾಭ ${netProfit} ರೂಪಾಯಿ. ಸಾಗಣೆ ವೆಚ್ಚ ${transportCost} ರೂಪಾಯಿ.`,
+      voiceSummaryText: ({
+        farmerName,
+        totalCommodities,
+        totalDistricts,
+        totalMarkets,
+        quantityQtl,
+        cropName,
+        bestMarketName,
+        bestDistanceKm,
+        bestNetProfit,
+        bestTransportCost,
+        lowestMarketName,
+        lowestNetProfit,
+      }) =>
+        `ನಮಸ್ಕಾರ ${farmerName}, ಕಿಸಾನ್‌ಭಾವ್‌ಗೆ ಸ್ವಾಗತ. ನಮ್ಮ ವೆಬ್‌ಸೈಟ್‌ನಲ್ಲಿ ಸುಮಾರು ${totalCommodities} ಬೆಳೆಗಳು ಮತ್ತು ಕರ್ನಾಟಕದ ${totalDistricts} ಜಿಲ್ಲೆಗಳ ${totalMarkets} ಎಪಿಎಂಸಿ ಮಾರುಕಟ್ಟೆಗಳ ದೈನಂದಿನ ಬೆಲೆ ಮಾಹಿತಿ ಲಭ್ಯವಿದೆ. ಈಗ ನೀವು ಆಯ್ಕೆ ಮಾಡಿರುವ ${quantityQtl} ಕ್ವಿಂಟಾಲ್ ${cropName} ಬೆಳೆಗೆ, ಅತಿ ಹೆಚ್ಚು ಲಾಭ ನೀಡುವ ಮಾರುಕಟ್ಟೆ ${bestMarketName}. ಇದರ ನಿವ್ವಳ ಲಾಭ ${bestNetProfit} ರೂಪಾಯಿ, ಸಾಗಣೆ ವೆಚ್ಚ ${bestTransportCost} ರೂಪಾಯಿ, ಮತ್ತು ದೂರ ${bestDistanceKm} ಕಿಲೋಮೀಟರ್. ಹಾಗೆಯೇ, ಕಡಿಮೆ ಲಾಭ ನೀಡುವ ಮಾರುಕಟ್ಟೆ ${lowestMarketName}, ಇಲ್ಲಿ ನಿವ್ವಳ ಲಾಭ ${lowestNetProfit} ರೂಪಾಯಿ ಮಾತ್ರ. ನೀವು ಈಗಲೇ ${bestMarketName} ಕಡೆಗೆ ಪ್ರಯಾಣಿಸಬಹುದು. ಧನ್ಯವಾದಗಳು!`,
     },
     controls: {
       heading: "ಬೆಳೆ ಮತ್ತು ವೆಚ್ಚದ ವಿವರ",
@@ -874,14 +888,21 @@ export const translations: Record<Locale, Translations> = {
       leftDestinationLabel: "Destination (To)",
       leftDestinationAutoTag: "Auto-Locked #1",
       leftDestinationProfitTag: "Highest Net Profit",
-      voiceSummaryText: (
-        farmerName: string,
-        marketName: string,
-        distanceKm: number,
-        netProfit: string,
-        transportCost: string
-      ) =>
-        `Hello ${farmerName}, today's highest profit market for your crop is ${marketName}, ${distanceKm} kilometers away. Your net profit is ${netProfit} rupees after ${transportCost} rupees transport cost.`,
+      voiceSummaryText: ({
+        farmerName,
+        totalCommodities,
+        totalDistricts,
+        totalMarkets,
+        quantityQtl,
+        cropName,
+        bestMarketName,
+        bestDistanceKm,
+        bestNetProfit,
+        bestTransportCost,
+        lowestMarketName,
+        lowestNetProfit,
+      }) =>
+        `Hello ${farmerName}, welcome to KisanBhav. Our platform tracks daily prices for around ${totalCommodities} commodities across ${totalMarkets} APMCs in ${totalDistricts} districts of Karnataka. For your ${quantityQtl} quintals of ${cropName}, the highest profit market is ${bestMarketName} at ${bestDistanceKm} kilometers, giving a net profit of ${bestNetProfit} rupees after ${bestTransportCost} rupees transport cost. The lowest profit market is ${lowestMarketName} with ${lowestNetProfit} rupees net profit. You can travel to ${bestMarketName} now for the best return.`,
     },
     controls: {
       heading: "Crop & Costs",

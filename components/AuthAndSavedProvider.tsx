@@ -45,6 +45,11 @@ interface AuthAndSavedContextValue {
   requestLoadCalculation: (calc: SavedCalculation) => void;
   clearPendingLoad: () => void;
   registerLoadHandler: (handler: (calc: SavedCalculation) => void) => () => void;
+  isVoicePlaying: boolean;
+  setIsVoicePlaying: (playing: boolean) => void;
+  hasVoiceHandler: boolean;
+  registerVoiceHandler: (handler: () => void) => () => void;
+  triggerVoiceReadout: () => void;
 }
 
 const AuthAndSavedContext = createContext<
@@ -66,9 +71,12 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
   const [isLoadingSaved, setIsLoadingSaved] = useState<boolean>(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
   const [pendingLoad, setPendingLoad] = useState<SavedCalculation | null>(null);
+  const [isVoicePlaying, setIsVoicePlaying] = useState<boolean>(false);
+  const [hasVoiceHandler, setHasVoiceHandler] = useState<boolean>(false);
   const loadHandlerRef = useRef<((calc: SavedCalculation) => void) | null>(
     null
   );
+  const voiceHandlerRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const supabase = getSupabaseClient();
@@ -219,6 +227,21 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
     setPendingLoad(null);
   }, []);
 
+  const registerVoiceHandler = useCallback((handler: () => void) => {
+    voiceHandlerRef.current = handler;
+    setHasVoiceHandler(true);
+    return () => {
+      if (voiceHandlerRef.current === handler) {
+        voiceHandlerRef.current = null;
+        setHasVoiceHandler(false);
+      }
+    };
+  }, []);
+
+  const triggerVoiceReadout = useCallback(() => {
+    voiceHandlerRef.current?.();
+  }, []);
+
   const value = useMemo<AuthAndSavedContextValue>(
     () => ({
       user,
@@ -239,6 +262,11 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
       requestLoadCalculation,
       clearPendingLoad,
       registerLoadHandler,
+      isVoicePlaying,
+      setIsVoicePlaying,
+      hasVoiceHandler,
+      registerVoiceHandler,
+      triggerVoiceReadout,
     }),
     [
       user,
@@ -258,6 +286,10 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
       requestLoadCalculation,
       clearPendingLoad,
       registerLoadHandler,
+      isVoicePlaying,
+      hasVoiceHandler,
+      registerVoiceHandler,
+      triggerVoiceReadout,
     ]
   );
 

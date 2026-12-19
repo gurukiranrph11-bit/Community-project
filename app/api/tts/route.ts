@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import { getAllAudioBase64 } from "google-tts-api";
 
-const MAX_TEXT_LENGTH = 600;
+const MAX_TEXT_LENGTH = 1500;
 
 async function synthesizeWithEdgeTts(
   text: string,
@@ -42,6 +42,7 @@ async function synthesizeWithGoogleTts(
   const parts = await getAllAudioBase64(text, {
     lang,
     slow: false,
+    splitPunct: "।,.;!?",
     timeout: 8000,
   });
   if (!Array.isArray(parts) || parts.length === 0) {
