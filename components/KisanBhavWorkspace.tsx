@@ -1,16 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import { LayoutGroup, motion } from "framer-motion";
 import {
-  Apple,
   Award,
   BarChart3,
   Bell,
   Calendar,
   Check,
   Database,
-  Flame,
   Loader2,
   Mail,
   MapPin,
@@ -20,11 +19,9 @@ import {
   Search,
   Send,
   SlidersHorizontal,
-  Sprout,
   TrendingUp,
   Trophy,
   Truck,
-  Wheat,
 } from "lucide-react";
 import { useAuthAndSaved } from "@/components/AuthAndSavedProvider";
 import { GlassShatterButton } from "@/components/GlassShatterButton";
@@ -50,11 +47,11 @@ import {
 import { upsertFarmerProfile } from "@/lib/farmer-profile";
 import type { SavedCalculation } from "@/lib/saved-calculations";
 import { getSupabaseClient } from "@/lib/supabase";
+import { getCropImage } from "@/lib/cropImages";
 import {
   formatArrivalDate,
   formatINR,
   getCropDisplay,
-  type CropIconKind,
 } from "@/lib/i18n";
 import {
   DEFAULT_HAMALI_PER_QTL,
@@ -74,20 +71,6 @@ import {
 
 interface KisanBhavWorkspaceProps {
   initialRows: MandiPriceRow[];
-}
-
-function getCropIcon(kind: CropIconKind) {
-  switch (kind) {
-    case "rice":
-    case "paddy":
-      return Wheat;
-    case "tomato":
-      return Apple;
-    case "chilli":
-      return Flame;
-    default:
-      return Sprout;
-  }
 }
 
 export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
@@ -1324,8 +1307,14 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                 </span>
               </div>
 
-              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-700 shadow-2xs">
-                <span className="h-2 w-2 rounded-full bg-[#0D9488]" />
+              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-stone-200 bg-white py-1 pl-1.5 pr-3.5 text-xs font-semibold text-stone-700 shadow-2xs">
+                <Image
+                  src={getCropImage(selectedCrop).src}
+                  alt={selectedCropDisplay.name}
+                  width={24}
+                  height={24}
+                  className="h-6 w-6 rounded-full border border-amber-200 object-cover"
+                />
                 <span>{selectedCropDisplay.name}</span>
               </div>
             </div>
@@ -1602,15 +1591,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                         {filteredCommodities.map((commodity) => {
                           const isActive = selectedCrop === commodity;
                           const display = getCropDisplay(commodity, locale);
-                          const Icon = getCropIcon(display.iconKind);
-
-                          const badgeClass = isActive
-                            ? "bg-amber-500 text-white shadow-xs"
-                            : display.iconKind === "tomato"
-                              ? "bg-rose-500/15 text-rose-600"
-                              : display.iconKind === "chilli"
-                                ? "bg-amber-500/15 text-amber-700"
-                                : "bg-teal-500/15 text-teal-700";
+                          const cropImage = getCropImage(commodity);
 
                           return (
                             <GlassShatterButton
@@ -1618,7 +1599,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                               type="button"
                               onClick={() => handleSelectCrop(commodity)}
                               aria-pressed={isActive}
-                              className={`flex min-h-[64px] cursor-pointer flex-col justify-between rounded-2xl p-3 text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 ${
+                              className={`flex min-h-[76px] cursor-pointer flex-col justify-between rounded-2xl p-3 text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 ${
                                 isActive
                                   ? "border-2 border-amber-500 bg-gradient-to-br from-amber-100 via-amber-50 to-orange-100 font-bold text-amber-950 shadow-[0_8px_25px_rgba(245,158,11,0.28)]"
                                   : "border border-stone-200 bg-white text-slate-800 hover:bg-amber-50/60"
@@ -1626,9 +1607,19 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                             >
                               <div className="flex items-center justify-between gap-1.5">
                                 <div
-                                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${badgeClass}`}
+                                  className={`relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border shadow-2xs ${
+                                    isActive
+                                      ? "border-amber-400 ring-2 ring-amber-300/60"
+                                      : "border-stone-200 bg-stone-100"
+                                  }`}
                                 >
-                                  <Icon className="h-4 w-4" />
+                                  <Image
+                                    src={cropImage.src}
+                                    alt={display.name}
+                                    fill
+                                    sizes="40px"
+                                    className="object-cover"
+                                  />
                                 </div>
                                 {isActive && (
                                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-2xs">

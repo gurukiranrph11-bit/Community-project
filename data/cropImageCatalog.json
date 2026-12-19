@@ -1,0 +1,723 @@
+[
+  {
+    "slug": "alasande-gram",
+    "commodity": "Alasande Gram",
+    "aliases": ["alasande gram", "alasande"],
+    "wikiTitles": ["Black-eyed pea"],
+    "queries": ["intitle:BlackEyedPeas", "intitle:\"Black-eyed\" pea seeds"]
+  },
+  {
+    "slug": "alsandikai",
+    "commodity": "Alsandikai",
+    "aliases": ["alsandikai"],
+    "wikiTitles": ["Yardlong bean"],
+    "queries": ["intitle:\"Yardlong bean\"", "Vigna unguiculata sesquipedalis pods"]
+  },
+  {
+    "slug": "apple",
+    "commodity": "Apple",
+    "aliases": ["apple"],
+    "wikiTitles": ["Apple", "Malus domestica"],
+    "queries": ["intitle:Apple fruit red", "Malus domestica fruit"]
+  },
+  {
+    "slug": "arecanut",
+    "commodity": "Arecanut(Betelnut/Supari)",
+    "aliases": ["arecanut(betelnut/supari)", "arecanut", "betelnut", "supari"],
+    "wikiTitles": ["Areca nut", "Areca catechu"],
+    "queries": ["intitle:\"Areca nut\"", "Areca catechu betel nut"]
+  },
+  {
+    "slug": "avare-dal",
+    "commodity": "Avare Dal",
+    "aliases": ["avare dal"],
+    "wikiTitles": ["Lablab"],
+    "queries": ["intitle:\"Lablab purpureus\" seeds", "hyacinth bean dried seeds"]
+  },
+  {
+    "slug": "bajra-pearl-millet",
+    "commodity": "Bajra(Pearl Millet/Cumbu)",
+    "aliases": ["bajra(pearl millet/cumbu)", "bajra", "pearl millet", "cumbu"],
+    "wikiTitles": ["Pearl millet"],
+    "queries": ["intitle:\"Pearl millet\"", "Pennisetum glaucum grain"]
+  },
+  {
+    "slug": "banana",
+    "commodity": "Banana",
+    "aliases": ["banana"],
+    "wikiTitles": ["Banana", "Cavendish banana"],
+    "queries": ["intitle:Banana bunch", "Cavendish banana fruit"]
+  },
+  {
+    "slug": "beans",
+    "commodity": "Beans",
+    "aliases": ["beans", "french beans"],
+    "wikiTitles": ["Green bean", "Phaseolus vulgaris"],
+    "queries": ["intitle:\"Green beans\"", "Phaseolus vulgaris green pods"]
+  },
+  {
+    "slug": "beetroot",
+    "commodity": "Beetroot",
+    "aliases": ["beetroot"],
+    "wikiTitles": ["Beetroot"],
+    "queries": ["intitle:Beetroot", "Beta vulgaris beetroot"]
+  },
+  {
+    "slug": "bengal-gram-dal",
+    "commodity": "Bengal Gram Dal(Chana Dal)",
+    "aliases": ["bengal gram dal(chana dal)", "chana dal", "bengal gram dal"],
+    "wikiTitles": ["Chana dal", "Split pea"],
+    "queries": ["intitle:\"Chana dal\"", "intitle:\"Split Chickpeas\""]
+  },
+  {
+    "slug": "bengal-gram-whole",
+    "commodity": "Bengal Gram(Gram)(Whole)",
+    "aliases": ["bengal gram(gram)(whole)", "bengal gram", "chickpea"],
+    "wikiTitles": [],
+    "queries": ["Cicer arietinum", "Chickpea", "Garbanzo beans", "Kala chana"]
+  },
+  {
+    "slug": "bitter-gourd",
+    "commodity": "Bitter gourd",
+    "aliases": ["bitter gourd", "karela"],
+    "wikiTitles": ["Momordica charantia"],
+    "queries": ["intitle:\"Bitter gourd\"", "Momordica charantia fruit"]
+  },
+  {
+    "slug": "black-gram-dal",
+    "commodity": "Black Gram Dal(Urd Dal)",
+    "aliases": ["black gram dal(urd dal)", "black gram dal", "urd dal", "urad dal"],
+    "wikiTitles": [],
+    "queries": ["intitle:\"Urad dal\"", "intitle:\"Black gram\" split"]
+  },
+  {
+    "slug": "black-gram-whole",
+    "commodity": "Black Gram(Urd Beans)(Whole)",
+    "aliases": ["black gram(urd beans)(whole)", "black gram", "urd beans"],
+    "wikiTitles": ["Vigna mungo"],
+    "queries": ["intitle:\"Vigna mungo\"", "intitle:\"Black gram\""]
+  },
+  {
+    "slug": "black-pepper",
+    "commodity": "Black pepper",
+    "aliases": ["black pepper", "pepper"],
+    "wikiTitles": ["Black pepper"],
+    "queries": ["intitle:\"Black pepper\"", "Piper nigrum peppercorns"]
+  },
+  {
+    "slug": "borehannu",
+    "commodity": "Borehannu",
+    "aliases": ["borehannu", "ber", "indian jujube"],
+    "wikiTitles": ["Ziziphus mauritiana"],
+    "queries": ["intitle:\"Indian jujube\"", "Ziziphus mauritiana fruit"]
+  },
+  {
+    "slug": "bottle-gourd",
+    "commodity": "Bottle gourd",
+    "aliases": ["bottle gourd", "lauki", "sorakkai"],
+    "wikiTitles": ["Calabash"],
+    "queries": ["intitle:\"Bottle gourd\"", "intitle:\"Lagenaria siceraria\""]
+  },
+  {
+    "slug": "brinjal",
+    "commodity": "Brinjal",
+    "aliases": ["brinjal", "eggplant", "aubergine"],
+    "wikiTitles": ["Eggplant"],
+    "queries": ["intitle:Eggplant", "intitle:Brinjal", "Solanum melongena fruit"]
+  },
+  {
+    "slug": "bunch-beans",
+    "commodity": "Bunch Beans",
+    "aliases": ["bunch beans", "cluster beans"],
+    "wikiTitles": ["Guar"],
+    "queries": ["intitle:\"Cluster bean\"", "Cyamopsis tetragonoloba pods"]
+  },
+  {
+    "slug": "cabbage",
+    "commodity": "Cabbage",
+    "aliases": ["cabbage"],
+    "wikiTitles": ["Cabbage"],
+    "queries": ["intitle:Cabbage green", "Brassica oleracea capitata"]
+  },
+  {
+    "slug": "capsicum",
+    "commodity": "Capsicum",
+    "aliases": ["capsicum", "bell pepper"],
+    "wikiTitles": ["Bell pepper"],
+    "queries": ["intitle:\"Bell pepper\"", "Capsicum annuum bell pepper"]
+  },
+  {
+    "slug": "carrot",
+    "commodity": "Carrot",
+    "aliases": ["carrot"],
+    "wikiTitles": ["Carrot"],
+    "queries": ["intitle:Carrot", "Daucus carota roots"]
+  },
+  {
+    "slug": "cauliflower",
+    "commodity": "Cauliflower",
+    "aliases": ["cauliflower"],
+    "wikiTitles": ["Cauliflower"],
+    "queries": ["intitle:Cauliflower", "Brassica oleracea botrytis"]
+  },
+  {
+    "slug": "chapparad-avare",
+    "commodity": "Chapparad Avare",
+    "aliases": ["chapparad avare"],
+    "wikiTitles": [],
+    "queries": ["intitle:\"Hyacinth bean\" pods", "Lablab purpureus pods"]
+  },
+  {
+    "slug": "chennangi-dal",
+    "commodity": "Chennangi Dal",
+    "aliases": ["chennangi dal", "masoor dal"],
+    "wikiTitles": ["Lentil"],
+    "queries": ["intitle:\"Red lentils\"", "intitle:\"Masoor dal\""]
+  },
+  {
+    "slug": "sapota-chikoo",
+    "commodity": "Chikoos(Sapota)",
+    "aliases": ["chikoos(sapota)", "sapota", "chikoo"],
+    "wikiTitles": ["Manilkara zapota"],
+    "queries": ["intitle:Sapota", "intitle:Sapodilla", "Manilkara zapota fruit"]
+  },
+  {
+    "slug": "chilly-capsicum",
+    "commodity": "Chilly Capsicum",
+    "aliases": ["chilly capsicum", "bajji chilli"],
+    "wikiTitles": ["Banana pepper", "Anaheim pepper"],
+    "queries": ["intitle:\"Anaheim pepper\"", "intitle:\"Banana pepper\""]
+  },
+  {
+    "slug": "chrysanthemum",
+    "commodity": "Chrysanthemum(Loose)",
+    "aliases": ["chrysanthemum(loose)", "chrysanthemum"],
+    "wikiTitles": ["Chrysanthemum"],
+    "queries": ["intitle:Chrysanthemum flower", "yellow chrysanthemum blooms"]
+  },
+  {
+    "slug": "coconut",
+    "commodity": "Coconut",
+    "aliases": ["coconut"],
+    "wikiTitles": ["Coconut"],
+    "queries": ["Cocos nucifera coconuts", "brown coconut husk"]
+  },
+  {
+    "slug": "copra",
+    "commodity": "Copra",
+    "aliases": ["copra", "dry coconut"],
+    "wikiTitles": ["Copra"],
+    "queries": ["intitle:Copra", "dried coconut copra"]
+  },
+  {
+    "slug": "coriander-leaves",
+    "commodity": "Coriander(Leaves)",
+    "aliases": ["coriander(leaves)", "coriander leaves", "cilantro"],
+    "wikiTitles": ["Coriander"],
+    "queries": ["Coriandrum sativum leaves", "fresh cilantro coriander bunch"]
+  },
+  {
+    "slug": "coriander-seed",
+    "commodity": "Corriander seed",
+    "aliases": ["corriander seed", "coriander seed"],
+    "wikiTitles": [],
+    "queries": ["intitle:\"Coriander seeds\"", "Coriandrum sativum seeds"]
+  },
+  {
+    "slug": "cotton",
+    "commodity": "Cotton",
+    "aliases": ["cotton"],
+    "wikiTitles": ["Cotton", "Gossypium"],
+    "queries": ["intitle:\"Cotton boll\"", "Gossypium boll"]
+  },
+  {
+    "slug": "cowpea-lobia",
+    "commodity": "Cowpea(Lobia/Karamani)",
+    "aliases": ["cowpea(lobia/karamani)", "cowpea", "lobia", "karamani"],
+    "wikiTitles": ["Cowpea"],
+    "queries": ["intitle:Cowpea seeds", "Vigna unguiculata seeds"]
+  },
+  {
+    "slug": "cowpea-veg",
+    "commodity": "Cowpea(Veg)",
+    "aliases": ["cowpea(veg)"],
+    "wikiTitles": [],
+    "queries": ["intitle:\"Vigna unguiculata\" pods", "cowpea green pods harvest"]
+  },
+  {
+    "slug": "cucumber",
+    "commodity": "Cucumbar(Kheera)",
+    "aliases": ["cucumbar(kheera)", "cucumber", "kheera"],
+    "wikiTitles": ["Cucumber"],
+    "queries": ["intitle:Cucumber", "Cucumis sativus fruit"]
+  },
+  {
+    "slug": "drumstick",
+    "commodity": "Drumstick",
+    "aliases": ["drumstick", "moringa"],
+    "wikiTitles": ["Moringa oleifera"],
+    "queries": ["intitle:Drumstick moringa", "Moringa oleifera pods"]
+  },
+  {
+    "slug": "dry-chillies",
+    "commodity": "Dry Chillies",
+    "aliases": ["dry chillies", "dry chilli", "red chillies"],
+    "wikiTitles": ["Byadagi chilli", "Guntur chilli"],
+    "queries": ["intitle:\"Dried chili\"", "intitle:\"Red chillies\" drying"]
+  },
+  {
+    "slug": "dry-grapes",
+    "commodity": "Dry Grapes",
+    "aliases": ["dry grapes", "raisins"],
+    "wikiTitles": ["Raisin"],
+    "queries": ["intitle:Raisins", "golden raisins kishmish"]
+  },
+  {
+    "slug": "elephant-yam",
+    "commodity": "Elephant Yam(Suran)/Amorphophallus",
+    "aliases": ["elephant yam(suran)/amorphophallus", "elephant yam", "suran"],
+    "wikiTitles": ["Amorphophallus paeoniifolius"],
+    "queries": ["intitle:\"Elephant foot yam\"", "Amorphophallus paeoniifolius corm"]
+  },
+  {
+    "slug": "foxtail-millet",
+    "commodity": "Foxtail Millet(Navane)",
+    "aliases": ["foxtail millet(navane)", "foxtail millet", "navane"],
+    "wikiTitles": ["Foxtail millet"],
+    "queries": ["intitle:\"Foxtail millet\"", "Setaria italica grain"]
+  },
+  {
+    "slug": "garlic",
+    "commodity": "Garlic",
+    "aliases": ["garlic"],
+    "wikiTitles": ["Garlic"],
+    "queries": ["intitle:Garlic bulbs", "Allium sativum bulbs"]
+  },
+  {
+    "slug": "ginger-dry",
+    "commodity": "Ginger(Dry)",
+    "aliases": ["ginger(dry)", "dry ginger"],
+    "wikiTitles": [],
+    "queries": ["intitle:\"Dry ginger\"", "intitle:\"Dried ginger\"", "Zingiber officinale dried"]
+  },
+  {
+    "slug": "ginger-green",
+    "commodity": "Ginger(Green)",
+    "aliases": ["ginger(green)", "ginger", "green ginger"],
+    "wikiTitles": ["Ginger"],
+    "queries": ["intitle:Ginger rhizome", "Zingiber officinale root"]
+  },
+  {
+    "slug": "grapes",
+    "commodity": "Grapes",
+    "aliases": ["grapes"],
+    "wikiTitles": ["Grape"],
+    "queries": ["intitle:Grapes", "Vitis vinifera bunch"]
+  },
+  {
+    "slug": "green-avare",
+    "commodity": "Green Avare(W)",
+    "aliases": ["green avare(w)", "green avare", "avare"],
+    "wikiTitles": [],
+    "queries": ["intitle:Avare beans", "Lablab purpureus green seeds"]
+  },
+  {
+    "slug": "green-chilli",
+    "commodity": "Green Chilli",
+    "aliases": ["green chilli", "green chillies"],
+    "wikiTitles": ["Chili pepper"],
+    "queries": ["intitle:\"Green chili\"", "intitle:\"Green chillies\""]
+  },
+  {
+    "slug": "green-gram-dal",
+    "commodity": "Green Gram Dal(Moong Dal)",
+    "aliases": ["green gram dal(moong dal)", "moong dal", "green gram dal"],
+    "wikiTitles": [],
+    "queries": ["intitle:\"Moong dal\"", "yellow split mung bean"]
+  },
+  {
+    "slug": "green-gram-whole",
+    "commodity": "Green Gram(Moong)(Whole)",
+    "aliases": ["green gram(moong)(whole)", "green gram", "moong"],
+    "wikiTitles": ["Mung bean"],
+    "queries": ["intitle:\"Mung bean\"", "Vigna radiata green seeds"]
+  },
+  {
+    "slug": "green-peas",
+    "commodity": "Green Peas",
+    "aliases": ["green peas"],
+    "wikiTitles": ["Pea"],
+    "queries": ["intitle:\"Green peas\"", "Pisum sativum seeds"]
+  },
+  {
+    "slug": "groundnut",
+    "commodity": "Ground Nut Seed",
+    "aliases": ["ground nut seed", "groundnut", "peanut"],
+    "wikiTitles": ["Peanut"],
+    "queries": ["intitle:Peanut", "intitle:Groundnut", "Arachis hypogaea seeds"]
+  },
+  {
+    "slug": "guava",
+    "commodity": "Guava",
+    "aliases": ["guava"],
+    "wikiTitles": ["Guava"],
+    "queries": ["intitle:Guava", "Psidium guajava fruit"]
+  },
+  {
+    "slug": "jaggery",
+    "commodity": "Gur(Jaggery)",
+    "aliases": ["gur(jaggery)", "jaggery", "gur"],
+    "wikiTitles": ["Jaggery"],
+    "queries": ["intitle:Jaggery", "indian sugarcane jaggery"]
+  },
+  {
+    "slug": "jowar-sorghum",
+    "commodity": "Jowar(Sorghum)",
+    "aliases": ["jowar(sorghum)", "jowar", "sorghum"],
+    "wikiTitles": ["Sorghum"],
+    "queries": ["intitle:Sorghum grain", "Sorghum bicolor seeds"]
+  },
+  {
+    "slug": "musk-melon",
+    "commodity": "Karbuja(Musk Melon)",
+    "aliases": ["karbuja(musk melon)", "musk melon", "muskmelon", "karbuja"],
+    "wikiTitles": ["Muskmelon"],
+    "queries": ["intitle:Muskmelon", "Cucumis melo fruit"]
+  },
+  {
+    "slug": "knol-khol",
+    "commodity": "Knool Khol",
+    "aliases": ["knool khol", "knol khol", "kohlrabi"],
+    "wikiTitles": ["Kohlrabi"],
+    "queries": ["intitle:Kohlrabi", "Brassica oleracea gongylodes"]
+  },
+  {
+    "slug": "horse-gram",
+    "commodity": "Kulthi(Horse Gram)",
+    "aliases": ["kulthi(horse gram)", "horse gram", "kulthi"],
+    "wikiTitles": ["Macrotyloma uniflorum"],
+    "queries": ["intitle:\"Horse Gram\"", "Macrotyloma uniflorum seeds"]
+  },
+  {
+    "slug": "ladies-finger",
+    "commodity": "Ladies Finger",
+    "aliases": ["ladies finger", "okra", "bhindi"],
+    "wikiTitles": ["Okra"],
+    "queries": ["intitle:Okra", "Abelmoschus esculentus pods"]
+  },
+  {
+    "slug": "leafy-vegetable",
+    "commodity": "Leafy Vegetable",
+    "aliases": ["leafy vegetable", "greens", "soppu"],
+    "wikiTitles": ["Amaranthus viridis", "Spinach"],
+    "queries": ["intitle:\"Leafy vegetables\"", "intitle:Amaranth greens"]
+  },
+  {
+    "slug": "lime",
+    "commodity": "Lime",
+    "aliases": ["lime", "lemon", "nimbe"],
+    "wikiTitles": ["Key lime"],
+    "queries": ["intitle:Lime citrus", "Citrus aurantiifolia fruit"]
+  },
+  {
+    "slug": "cotton-lint",
+    "commodity": "Lint",
+    "aliases": ["lint", "cotton lint"],
+    "wikiTitles": ["Cotton bale", "Cotton gin"],
+    "queries": ["intitle:\"Cotton bale\"", "raw white cotton fiber"]
+  },
+  {
+    "slug": "maize",
+    "commodity": "Maize",
+    "aliases": ["maize", "corn"],
+    "wikiTitles": ["Maize"],
+    "queries": ["intitle:Maize corn", "Zea mays cobs"]
+  },
+  {
+    "slug": "marigold",
+    "commodity": "Marigold(Calcutta)",
+    "aliases": ["marigold(calcutta)", "marigold"],
+    "wikiTitles": ["Tagetes erecta"],
+    "queries": ["intitle:\"Tagetes erecta\"", "intitle:Marigold orange flowers"]
+  },
+  {
+    "slug": "mataki",
+    "commodity": "Mataki",
+    "aliases": ["mataki", "moth bean", "matki"],
+    "wikiTitles": ["Vigna aconitifolia"],
+    "queries": ["intitle:\"Moth bean\"", "Vigna aconitifolia matki"]
+  },
+  {
+    "slug": "methi-seeds",
+    "commodity": "Methi Seeds",
+    "aliases": ["methi seeds", "fenugreek seeds"],
+    "wikiTitles": ["Fenugreek"],
+    "queries": ["intitle:\"Fenugreek seeds\"", "Trigonella foenum-graecum seeds"]
+  },
+  {
+    "slug": "mosambi",
+    "commodity": "Mousambi(Sweet Lime)",
+    "aliases": ["mousambi(sweet lime)", "mousambi", "mosambi", "sweet lime"],
+    "wikiTitles": ["Citrus limetta"],
+    "queries": ["intitle:\"Citrus limetta\"", "intitle:Mosambi fruit"]
+  },
+  {
+    "slug": "mustard",
+    "commodity": "Mustard",
+    "aliases": ["mustard", "mustard seed"],
+    "wikiTitles": ["Mustard seed", "Brassica juncea"],
+    "queries": ["intitle:\"Mustard seeds\"", "Brassica juncea seeds"]
+  },
+  {
+    "slug": "onion",
+    "commodity": "Onion",
+    "aliases": ["onion"],
+    "wikiTitles": ["Onion", "Red onion"],
+    "queries": ["intitle:\"Red onion\"", "Allium cepa bulbs"]
+  },
+  {
+    "slug": "orange",
+    "commodity": "Orange",
+    "aliases": ["orange"],
+    "wikiTitles": ["Mandarin orange", "Orange (fruit)"],
+    "queries": ["intitle:\"Mandarin orange\"", "Citrus reticulata fruit"]
+  },
+  {
+    "slug": "paddy",
+    "commodity": "Paddy(Common)",
+    "aliases": ["paddy(common)", "paddy (dhan)(common)", "paddy", "dhan"],
+    "wikiTitles": ["Oryza sativa", "Paddy field"],
+    "queries": ["intitle:\"Oryza sativa\" grain", "intitle:\"Paddy field\""]
+  },
+  {
+    "slug": "papaya",
+    "commodity": "Papaya",
+    "aliases": ["papaya"],
+    "wikiTitles": ["Papaya"],
+    "queries": ["intitle:Papaya fruit", "Carica papaya ripe fruit"]
+  },
+  {
+    "slug": "peas-wet",
+    "commodity": "Peas Wet",
+    "aliases": ["peas wet"],
+    "wikiTitles": ["Snap pea"],
+    "queries": ["intitle:\"Pea pods\"", "Pisum sativum pods"]
+  },
+  {
+    "slug": "pineapple",
+    "commodity": "Pineapple",
+    "aliases": ["pineapple"],
+    "wikiTitles": ["Pineapple"],
+    "queries": ["intitle:Pineapple fruit", "Ananas comosus fruit"]
+  },
+  {
+    "slug": "pomegranate",
+    "commodity": "Pomegranate",
+    "aliases": ["pomegranate"],
+    "wikiTitles": ["Pomegranate"],
+    "queries": ["intitle:Pomegranate fruit", "Punica granatum fruit"]
+  },
+  {
+    "slug": "potato",
+    "commodity": "Potato",
+    "aliases": ["potato"],
+    "wikiTitles": ["Potato"],
+    "queries": ["intitle:Potatoes", "Solanum tuberosum tubers"]
+  },
+  {
+    "slug": "radish",
+    "commodity": "Raddish",
+    "aliases": ["raddish", "radish"],
+    "wikiTitles": ["Daikon"],
+    "queries": ["intitle:Daikon", "Raphanus sativus white radish"]
+  },
+  {
+    "slug": "ragi-finger-millet",
+    "commodity": "Ragi(Finger Millet)",
+    "aliases": ["ragi(finger millet)", "ragi", "finger millet"],
+    "wikiTitles": ["Eleusine coracana"],
+    "queries": ["intitle:\"Finger millet\"", "intitle:\"Eleusine coracana\""]
+  },
+  {
+    "slug": "red-gram-dal",
+    "commodity": "Red gram split/Arhar dal/Tur dal",
+    "aliases": ["red gram split/arhar dal/tur dal", "tur dal", "toor dal", "arhar dal"],
+    "wikiTitles": [],
+    "queries": ["Toor Dal", "yellow split pigeon peas"]
+  },
+  {
+    "slug": "red-gram-whole",
+    "commodity": "Red gram/Arhar/Tur(whole)",
+    "aliases": ["red gram/arhar/tur(whole)", "red gram", "arhar", "tur whole"],
+    "wikiTitles": ["Pigeon pea"],
+    "queries": ["intitle:\"Pigeon peas\" dried", "Cajanus cajan seeds"]
+  },
+  {
+    "slug": "rice",
+    "commodity": "Rice",
+    "aliases": ["rice"],
+    "wikiTitles": ["White rice", "Rice"],
+    "queries": ["intitle:\"White rice\"", "Oryza sativa rice grains"]
+  },
+  {
+    "slug": "ridge-gourd",
+    "commodity": "Ridgeguard(Tori)",
+    "aliases": ["ridgeguard(tori)", "ridgeguard", "ridge gourd", "tori"],
+    "wikiTitles": ["Luffa acutangula"],
+    "queries": ["intitle:\"Luffa acutangula\"", "intitle:\"Ridge gourd\""]
+  },
+  {
+    "slug": "rose-loose",
+    "commodity": "Rose(Loose))",
+    "aliases": ["rose(loose))", "rose(loose)", "rose"],
+    "wikiTitles": ["Rosa × damascena", "Rose"],
+    "queries": ["intitle:\"Rosa damascena\"", "intitle:Rose red flower"]
+  },
+  {
+    "slug": "safflower",
+    "commodity": "Safflower",
+    "aliases": ["safflower"],
+    "wikiTitles": ["Safflower"],
+    "queries": ["intitle:Safflower", "Carthamus tinctorius"]
+  },
+  {
+    "slug": "little-millet",
+    "commodity": "Same/Savi",
+    "aliases": ["same/savi", "same", "savi", "little millet"],
+    "wikiTitles": ["Panicum sumatrense"],
+    "queries": ["intitle:\"Panicum sumatrense\"", "intitle:\"Little millet\""]
+  },
+  {
+    "slug": "chayote-seemebadnekai",
+    "commodity": "Seemebadnekai",
+    "aliases": ["seemebadnekai", "chayote", "chow chow"],
+    "wikiTitles": ["Chayote"],
+    "queries": ["intitle:Chayote", "Sechium edule fruit"]
+  },
+  {
+    "slug": "custard-apple-seetapal",
+    "commodity": "Seetapal",
+    "aliases": ["seetapal", "custard apple", "sitaphal"],
+    "wikiTitles": ["Sugar-apple"],
+    "queries": ["intitle:\"Sugar apple\"", "Annona squamosa fruit"]
+  },
+  {
+    "slug": "sesamum",
+    "commodity": "Sesamum(Sesame,Gingelly,Til)",
+    "aliases": ["sesamum(sesame,gingelly,til)", "sesamum", "sesame", "gingelly", "til"],
+    "wikiTitles": ["Sesame"],
+    "queries": ["intitle:\"Sesame seed\"", "Sesamum indicum seeds"]
+  },
+  {
+    "slug": "snake-gourd",
+    "commodity": "Snakeguard",
+    "aliases": ["snakeguard", "snake gourd"],
+    "wikiTitles": ["Trichosanthes cucumerina"],
+    "queries": ["intitle:\"Snake gourd\"", "Trichosanthes cucumerina"]
+  },
+  {
+    "slug": "soyabean",
+    "commodity": "Soyabean",
+    "aliases": ["soyabean", "soybean"],
+    "wikiTitles": ["Soybean"],
+    "queries": ["intitle:Soybean", "Glycine max seeds"]
+  },
+  {
+    "slug": "sunflower-seed",
+    "commodity": "Sunflower/Sunflower Seed",
+    "aliases": ["sunflower/sunflower seed", "sunflower", "sunflower seed"],
+    "wikiTitles": ["Sunflower seed"],
+    "queries": ["intitle:\"Sunflower seeds\"", "Helianthus annuus seeds"]
+  },
+  {
+    "slug": "sweet-potato",
+    "commodity": "Sweet Potato",
+    "aliases": ["sweet potato"],
+    "wikiTitles": ["Sweet potato"],
+    "queries": ["intitle:\"Sweet potato\"", "Ipomoea batatas tubers"]
+  },
+  {
+    "slug": "sweet-pumpkin",
+    "commodity": "Sweet Pumpkin",
+    "aliases": ["sweet pumpkin", "pumpkin"],
+    "wikiTitles": ["Pumpkin", "Cucurbita moschata"],
+    "queries": ["intitle:Pumpkin", "Cucurbita moschata fruit"]
+  },
+  {
+    "slug": "tamarind-fruit",
+    "commodity": "Tamarind Fruit",
+    "aliases": ["tamarind fruit", "tamarind"],
+    "wikiTitles": ["Tamarind"],
+    "queries": ["intitle:Tamarind pods", "Tamarindus indica fruit"]
+  },
+  {
+    "slug": "tamarind-seed",
+    "commodity": "Tamarind Seed",
+    "aliases": ["tamarind seed"],
+    "wikiTitles": [],
+    "queries": ["Tamarindus indica", "Tamarind seeds", "Tamarindus"]
+  },
+  {
+    "slug": "tender-coconut",
+    "commodity": "Tender Coconut",
+    "aliases": ["tender coconut"],
+    "wikiTitles": ["Coconut water"],
+    "queries": ["intitle:\"Tender coconut\"", "green coconuts market"]
+  },
+  {
+    "slug": "thogrikai",
+    "commodity": "Thogrikai",
+    "aliases": ["thogrikai"],
+    "wikiTitles": [],
+    "queries": ["intitle:\"Pigeon pea pods\"", "Cajanus cajan green pods"]
+  },
+  {
+    "slug": "thondekai-ivy-gourd",
+    "commodity": "Thondekai",
+    "aliases": ["thondekai", "ivy gourd", "tindora"],
+    "wikiTitles": ["Coccinia grandis"],
+    "queries": ["intitle:\"Coccinia grandis\"", "intitle:\"Ivy gourd\""]
+  },
+  {
+    "slug": "tomato",
+    "commodity": "Tomato",
+    "aliases": ["tomato"],
+    "wikiTitles": ["Tomato"],
+    "queries": ["intitle:Tomatoes", "Solanum lycopersicum red"]
+  },
+  {
+    "slug": "turmeric",
+    "commodity": "Turmeric",
+    "aliases": ["turmeric"],
+    "wikiTitles": [],
+    "queries": ["Curcuma longa", "Turmeric", "Haldi turmeric"]
+  },
+  {
+    "slug": "watermelon",
+    "commodity": "Water Melon",
+    "aliases": ["water melon", "watermelon"],
+    "wikiTitles": ["Watermelon"],
+    "queries": ["intitle:Watermelon", "Citrullus lanatus fruit"]
+  },
+  {
+    "slug": "wheat",
+    "commodity": "Wheat",
+    "aliases": ["wheat"],
+    "wikiTitles": ["Wheat"],
+    "queries": ["intitle:Wheat grain", "Triticum aestivum grain"]
+  },
+  {
+    "slug": "white-pumpkin",
+    "commodity": "White Pumpkin",
+    "aliases": ["white pumpkin", "ash gourd", "winter melon"],
+    "wikiTitles": ["Wax gourd"],
+    "queries": ["intitle:\"Wax gourd\"", "intitle:\"Ash gourd\"", "Benincasa hispida fruit"]
+  },
+  {
+    "slug": "sugarcane",
+    "commodity": "Sugarcane",
+    "aliases": ["sugarcane"],
+    "wikiTitles": [],
+    "queries": ["Saccharum officinarum stalks", "sugarcane harvest stalks"]
+  }
+]

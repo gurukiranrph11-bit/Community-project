@@ -1,0 +1,624 @@
+{
+  "generatedAt": "2026-12-19T06:39:21.418Z",
+  "defaultSrc": "/images/crops/default-crop.jpg",
+  "crops": {
+    "alasande-gram": {
+      "commodity": "Alasande Gram",
+      "src": "/images/crops/alasande-gram.jpg",
+      "sourceTitle": "File:Black-eyed_peas_close_up.jpg",
+      "sha256": "9cd43cf8d53b401a5b2d9bd01a388b45195f5c35cb62fe741fc675681cb1af04"
+    },
+    "alsandikai": {
+      "commodity": "Alsandikai",
+      "src": "/images/crops/alsandikai.jpg",
+      "sourceTitle": "File:Vigna_unguiculata_Blanco2.286-cropped.jpg",
+      "sha256": "34a2dd52d7eeaaf6398e9fe95ea693dd04f81b96b7fd9be173d58dee47faacfc"
+    },
+    "apple": {
+      "commodity": "Apple",
+      "src": "/images/crops/apple.jpg",
+      "sourceTitle": "File:Pink_lady_and_cross_section.jpg",
+      "sha256": "0e34b3c361080f394d87316fc0eb483f5c28cdc46b2751abb8c6e3920504abee"
+    },
+    "arecanut": {
+      "commodity": "Arecanut(Betelnut/Supari)",
+      "src": "/images/crops/arecanut.jpg",
+      "sourceTitle": "File:Bago,_mercado_23.jpg",
+      "sha256": "07179d256a7bd9295e4e92ca6256ae47e030e7d273a0bea3f20bd60d7f24fe51"
+    },
+    "avare-dal": {
+      "commodity": "Avare Dal",
+      "src": "/images/crops/avare-dal.jpg",
+      "sourceTitle": "File:Leiden_University_Library_-_Seikei_Zusetsu_vol._18,_page_038_-_白花稨豆_-_Lablab_purpureus_(L.)_Sweet,_1804.jpg",
+      "sha256": "f7e5f756e1e4813797314ccd1c83e8ffff9a6c1064a11306e7201fd5adce9750"
+    },
+    "bajra-pearl-millet": {
+      "commodity": "Bajra(Pearl Millet/Cumbu)",
+      "src": "/images/crops/bajra-pearl-millet.jpg",
+      "sourceTitle": "File:Grain_millet,_early_grain_fill,_Tifton,_7-3-02.jpg",
+      "sha256": "f0989c5f16c47e175ab769d104839f766ab427742e0f1ff6f2a57e041c1913cd"
+    },
+    "banana": {
+      "commodity": "Banana",
+      "src": "/images/crops/banana.jpg",
+      "sourceTitle": "File:Bananavarieties.jpg",
+      "sha256": "eb79da05d653570e96fbcc3e97f6f84ca9fe7bc9778d0dbe242ef71cab11ef92"
+    },
+    "beans": {
+      "commodity": "Beans",
+      "src": "/images/crops/beans.jpg",
+      "sourceTitle": "File:Heaps_of_beans.jpg",
+      "sha256": "59aa228fec3cd923935f6a3f45042d4323eb6d2f061bfda6c6d20f54748d782a"
+    },
+    "beetroot": {
+      "commodity": "Beetroot",
+      "src": "/images/crops/beetroot.png",
+      "sourceTitle": "File:Detroitdarkredbeets.png",
+      "sha256": "dcc386f3686c5ac87c7d083fa1da3174f3f8f4de5dfc9a3cb4d8295d99dc6313"
+    },
+    "bengal-gram-dal": {
+      "commodity": "Bengal Gram Dal(Chana Dal)",
+      "src": "/images/crops/bengal-gram-dal.jpg",
+      "sourceTitle": "File:Chickpea_BNC.jpg",
+      "sha256": "47eb4b4794d8ed7cc06383e09fb7f5b7dfe3f533756ef4ebb53913d81e54d3de"
+    },
+    "bitter-gourd": {
+      "commodity": "Bitter gourd",
+      "src": "/images/crops/bitter-gourd.jpg",
+      "sourceTitle": "File:Momordica_charantia_charantia_-_amantedarmanin_-_133139850.jpeg",
+      "sha256": "16d60960bf58833c8f3df2f748682ef195ff0455c37766785ceb33635bf3127a"
+    },
+    "black-gram-dal": {
+      "commodity": "Black Gram Dal(Urd Dal)",
+      "src": "/images/crops/black-gram-dal.jpg",
+      "sourceTitle": "File:Urad dal.JPG",
+      "sha256": "2197a3c7e5b0f4b984d6c95017c594f776295b2a425dd6a56da2667a73676448"
+    },
+    "black-gram-whole": {
+      "commodity": "Black Gram(Urd Beans)(Whole)",
+      "src": "/images/crops/black-gram-whole.jpg",
+      "sourceTitle": "File:Black_gram.jpg",
+      "sha256": "b87479997ff65071b808c0815491adc9c2ae2b74c3cec1120132b231e4301ddb"
+    },
+    "black-pepper": {
+      "commodity": "Black pepper",
+      "src": "/images/crops/black-pepper.jpg",
+      "sourceTitle": "File:Black Pepper (Piper nigrum) fruits.jpg",
+      "sha256": "9d24ccd4e8858971789fc4ad9c61b88af22d37dbb4f4d09d7b24a8f403b7446b"
+    },
+    "borehannu": {
+      "commodity": "Borehannu",
+      "src": "/images/crops/borehannu.jpg",
+      "sourceTitle": "File:Ziziphus_mauritiana_-_Jujube.jpg",
+      "sha256": "f99b1bbdb78289eaa47d3fbfddafbd0537ee2161145e53532b596aa41c8afa3c"
+    },
+    "bottle-gourd": {
+      "commodity": "Bottle gourd",
+      "src": "/images/crops/bottle-gourd.jpg",
+      "sourceTitle": "File:Courge_encore_verte.jpg",
+      "sha256": "36d57e498f8fb139743da4e33b32d46c0204e5d238efc1fbf368f65c3d727adf"
+    },
+    "brinjal": {
+      "commodity": "Brinjal",
+      "src": "/images/crops/brinjal.jpg",
+      "sourceTitle": "File:Solanum_melongena_24_08_2012_(1).JPG",
+      "sha256": "ff2d69e11f659b34a779754a54a4a029f7e5022cf1ef3afddd09bfc0a498f2ad"
+    },
+    "bunch-beans": {
+      "commodity": "Bunch Beans",
+      "src": "/images/crops/bunch-beans.jpg",
+      "sourceTitle": "File:Cluster_bean-guar-Cyamopsis_psoralioides-Cyamopsis_tetragonolobus-TAMIL_NADU73.jpg",
+      "sha256": "4f6706debc068055fd6b76782712d5e7e60aadcbb2d1f392f1803d16a605f3cc"
+    },
+    "cabbage": {
+      "commodity": "Cabbage",
+      "src": "/images/crops/cabbage.jpg",
+      "sourceTitle": "File:Cabbage_and_cross_section_on_white.jpg",
+      "sha256": "35ea0fd6f3db6e61883f07583d6b4b113d80af000aef6bb14c8798497882d768"
+    },
+    "capsicum": {
+      "commodity": "Capsicum",
+      "src": "/images/crops/capsicum.jpg",
+      "sourceTitle": "File:Green-Yellow-Red-Pepper-2009.jpg",
+      "sha256": "34504567c3075055a009ce4e158fed650a529b5ce3510fe68aeeaf20c737a037"
+    },
+    "carrot": {
+      "commodity": "Carrot",
+      "src": "/images/crops/carrot.jpg",
+      "sourceTitle": "File:Vegetable-Carrot-Bundle-wStalks.jpg",
+      "sha256": "2bea5efd1bc62cc6d50fff492a930b50ee55612ef6526e6827ee456ac93a5801"
+    },
+    "cauliflower": {
+      "commodity": "Cauliflower",
+      "src": "/images/crops/cauliflower.jpg",
+      "sourceTitle": "File:Chou-fleur_02.jpg",
+      "sha256": "2a49fdae1ed7b004e61369e0ba5db323bc9ddde9f494767070ffe3a1a22dbbc4"
+    },
+    "chapparad-avare": {
+      "commodity": "Chapparad Avare",
+      "src": "/images/crops/chapparad-avare.jpg",
+      "sourceTitle": "File:Hyacinth bean plant with pods in home garden.jpg",
+      "sha256": "129162bf927d42ec45adce34182c0a0aedd3d646b7978bfed966a5128ba812a9"
+    },
+    "chennangi-dal": {
+      "commodity": "Chennangi Dal",
+      "src": "/images/crops/chennangi-dal.png",
+      "sourceTitle": "File:3_types_of_lentil.png",
+      "sha256": "a05c6fb41e732d71ca793482afcb147fddb6271227791add2658d54fbd0e22cd"
+    },
+    "sapota-chikoo": {
+      "commodity": "Chikoos(Sapota)",
+      "src": "/images/crops/sapota-chikoo.jpg",
+      "sourceTitle": "File:സപ്പോട്ട.jpg",
+      "sha256": "53300fac2da55380342b8feb9b3bc91247051f7a11c787f68aea6ddd770ec425"
+    },
+    "chilly-capsicum": {
+      "commodity": "Chilly Capsicum",
+      "src": "/images/crops/chilly-capsicum.jpg",
+      "sourceTitle": "File:Banana_Peppers_(Armenia).jpg",
+      "sha256": "453c56cd65ba1304fac95ae02c51f38eba7322737c7066bb495af4629f1061ad"
+    },
+    "chrysanthemum": {
+      "commodity": "Chrysanthemum(Loose)",
+      "src": "/images/crops/chrysanthemum.jpg",
+      "sourceTitle": "File:Chrysanthemumclose.jpg",
+      "sha256": "316fd0efaef9f505114a61c00d8756107e400d4135cfbfd80c8e99686e202016"
+    },
+    "coconut": {
+      "commodity": "Coconut",
+      "src": "/images/crops/coconut.jpg",
+      "sourceTitle": "File:Coconuts - single and cracked open.jpg",
+      "sha256": "9b47d62da4b3645392485d2e5eb603502e865cdf965b3298abf40fa42ceee043"
+    },
+    "copra": {
+      "commodity": "Copra",
+      "src": "/images/crops/copra.jpg",
+      "sourceTitle": "File:Kerala_coconut.jpg",
+      "sha256": "03e5a22573e51e530f14b87078bd60af9f19d32ba1f9811e474b8f6f0ff9c45f"
+    },
+    "coriander-leaves": {
+      "commodity": "Coriander(Leaves)",
+      "src": "/images/crops/coriander-leaves.jpg",
+      "sourceTitle": "File:Coriandrum sativum Blattläuse, Josef Schlaghecken.jpg",
+      "sha256": "89ee20316a76de693d8164ffb75eaaaad4df1e05b4b461897100dbc58fd544a2"
+    },
+    "coriander-seed": {
+      "commodity": "Corriander seed",
+      "src": "/images/crops/coriander-seed.jpg",
+      "sourceTitle": "File:Coriander Seeds.jpg",
+      "sha256": "0091459b4a41cf0c498fd2c0058bec946ef0cd7d07122472e02ec962b3a1d66a"
+    },
+    "cotton": {
+      "commodity": "Cotton",
+      "src": "/images/crops/cotton.jpg",
+      "sourceTitle": "File:CottonPlant.JPG",
+      "sha256": "b0a065b9308075a01bd62c013810dbd689900b209cca61857793922bedf04387"
+    },
+    "cowpea-lobia": {
+      "commodity": "Cowpea(Lobia/Karamani)",
+      "src": "/images/crops/cowpea-lobia.jpg",
+      "sourceTitle": "File:Lobia.jpg",
+      "sha256": "e7c605311d404587bc4016182cefb8d55e26f464e6c7e5ddd1090af71805b94e"
+    },
+    "cowpea-veg": {
+      "commodity": "Cowpea(Veg)",
+      "src": "/images/crops/cowpea-veg.jpg",
+      "sourceTitle": "File:Harvest day 04.jpg",
+      "sha256": "d96b0b3ecb6468f8433b3493538284bae5644bc168fa96c79e4ef62087f38cf8"
+    },
+    "cucumber": {
+      "commodity": "Cucumbar(Kheera)",
+      "src": "/images/crops/cucumber.jpg",
+      "sourceTitle": "File:ARS_cucumber.jpg",
+      "sha256": "47de5e956a6028319a05c331d00192f1bdb869dff2d5b4d9305533d3eba79efe"
+    },
+    "drumstick": {
+      "commodity": "Drumstick",
+      "src": "/images/crops/drumstick.jpg",
+      "sourceTitle": "File:DrumstickFlower.jpg",
+      "sha256": "b92035e03b99dafabc64cbd3df0ca2264f4840672fc9a2cc1848658b6ffdfe29"
+    },
+    "dry-chillies": {
+      "commodity": "Dry Chillies",
+      "src": "/images/crops/dry-chillies.jpg",
+      "sourceTitle": "File:Byadagi_Menasinakaayi.jpg",
+      "sha256": "d660e983d5ec8650c76ff50c3690a0948d67238959c4a36af7a30c138f9ae245"
+    },
+    "dry-grapes": {
+      "commodity": "Dry Grapes",
+      "src": "/images/crops/dry-grapes.jpg",
+      "sourceTitle": "File:Raisins_01.jpg",
+      "sha256": "b76b3a14071a3423a35251408b397ace882ed714c2cf033f4fe92ec019a56263"
+    },
+    "elephant-yam": {
+      "commodity": "Elephant Yam(Suran)/Amorphophallus",
+      "src": "/images/crops/elephant-yam.jpg",
+      "sourceTitle": "File:Amorphophallus_Paeoniifolius_g.jpg",
+      "sha256": "c56e9643ad79dc4f4988e156b76ee034014a72fa546103264f2487ba875fc16d"
+    },
+    "foxtail-millet": {
+      "commodity": "Foxtail Millet(Navane)",
+      "src": "/images/crops/foxtail-millet.jpg",
+      "sourceTitle": "File:Japanese_Foxtail_millet_02.jpg",
+      "sha256": "f6a83551d6ac330c04da57c4e80b2f459cbe7514dfa4880816d5713516cc84b6"
+    },
+    "garlic": {
+      "commodity": "Garlic",
+      "src": "/images/crops/garlic.jpg",
+      "sourceTitle": "File:Allium_sativum_Woodwill_1793.jpg",
+      "sha256": "568bb3230105852634052df2da10a9c8b6937157e234853cbb17fde8c210ee33"
+    },
+    "ginger-dry": {
+      "commodity": "Ginger(Dry)",
+      "src": "/images/crops/ginger-dry.jpg",
+      "sourceTitle": "File:Canada Dry ginger ale bottles.jpg",
+      "sha256": "59a50d38b72b29e66bb3be4421f43e7be38b1f5b0c7b717958c3238ae01ca86d"
+    },
+    "ginger-green": {
+      "commodity": "Ginger(Green)",
+      "src": "/images/crops/ginger-green.jpg",
+      "sourceTitle": "File:Koeh-146-no_text.jpg",
+      "sha256": "b68d6f21222dd5c4a9e28d8b9d7a216ef597d2875f1798146084eb5fb2227511"
+    },
+    "grapes": {
+      "commodity": "Grapes",
+      "src": "/images/crops/grapes.jpg",
+      "sourceTitle": "File:Grapes,_Rostov-on-Don,_Russia.jpg",
+      "sha256": "c2807c4fe8c2de0e017920a72a7716b9e2087e07f5c1480f26efaa28916b0131"
+    },
+    "green-avare": {
+      "commodity": "Green Avare(W)",
+      "src": "/images/crops/green-avare.jpg",
+      "sourceTitle": "File:Shimbe Avare (Kannada- ಶಿಮ್ಬೆ ಅವರೆ) (2145497919).jpg",
+      "sha256": "f49abff2864d506b0b4be7d64e9724c746d9631d7cc187244fa4a73429c1251f"
+    },
+    "green-chilli": {
+      "commodity": "Green Chilli",
+      "src": "/images/crops/green-chilli.jpg",
+      "sourceTitle": "File:Madame_Jeanette_and_other_chillies.jpg",
+      "sha256": "8be636f0337e710e3fa68eaff85c5be3bb60859e5348ce040c17290ff2ab5a6f"
+    },
+    "green-gram-dal": {
+      "commodity": "Green Gram Dal(Moong Dal)",
+      "src": "/images/crops/green-gram-dal.jpg",
+      "sourceTitle": "File:Sabut Moong Dal Tadka (Tarka).JPG",
+      "sha256": "e9ae238b69436a35ea781d9f7a84a34450cb66938ce22420c9476c7e39248df2"
+    },
+    "green-gram-whole": {
+      "commodity": "Green Gram(Moong)(Whole)",
+      "src": "/images/crops/green-gram-whole.jpg",
+      "sourceTitle": "File:Mung_beans_(Vigna_radiata).jpg",
+      "sha256": "0d3c5d359c4edbf9d34e005eabc8f4db8679700f726c3a879a7ca4782f882d48"
+    },
+    "green-peas": {
+      "commodity": "Green Peas",
+      "src": "/images/crops/green-peas.jpg",
+      "sourceTitle": "File:Doperwt_rijserwt_peulen_Pisum_sativum.jpg",
+      "sha256": "1f3493308c5f9cf506a56398043f9d5893b99d4fbf448f56e987d3369d57f142"
+    },
+    "groundnut": {
+      "commodity": "Ground Nut Seed",
+      "src": "/images/crops/groundnut.jpg",
+      "sourceTitle": "File:Long-tailed macaque eating peanut.jpg",
+      "sha256": "33e9fe3c3f3771e5521305bccfbbfa6c39d18062232a4b29940e5d050c90cb0c"
+    },
+    "guava": {
+      "commodity": "Guava",
+      "src": "/images/crops/guava.jpg",
+      "sourceTitle": "File:Guava_pink_fruit.jpg",
+      "sha256": "cec85e0991edf8cebf414a7dbbd592a3a53905c9577b8c823a1b7835506a7f52"
+    },
+    "jaggery": {
+      "commodity": "Gur(Jaggery)",
+      "src": "/images/crops/jaggery.jpg",
+      "sourceTitle": "File:Sa-indian-gud.jpg",
+      "sha256": "c520b7fe1c9114d1c1800aaa1c79f7b2ffec72e0844cdabaf1efe531b20dede7"
+    },
+    "jowar-sorghum": {
+      "commodity": "Jowar(Sorghum)",
+      "src": "/images/crops/jowar-sorghum.jpg",
+      "sourceTitle": "File:Sorghum_bicolor03.jpg",
+      "sha256": "e731ec60c369e9ed0e7384c2247ee3672103f26b8c94ff42292cc8f3102ddf3a"
+    },
+    "musk-melon": {
+      "commodity": "Karbuja(Musk Melon)",
+      "src": "/images/crops/musk-melon.jpg",
+      "sourceTitle": "File:Muskmelon flower.jpg",
+      "sha256": "05d3ee8480753beb89b535870931dd9771fe1db0244679576487bc36f4bba0ef"
+    },
+    "knol-khol": {
+      "commodity": "Knool Khol",
+      "src": "/images/crops/knol-khol.jpg",
+      "sourceTitle": "File:Brassica_oleracea_var._gongylodes_(kohlrabi).jpg",
+      "sha256": "9dd725dc61b093a03807a0e4b955d397528503bba01632aa012d7a01d0933eea"
+    },
+    "horse-gram": {
+      "commodity": "Kulthi(Horse Gram)",
+      "src": "/images/crops/horse-gram.jpg",
+      "sourceTitle": "File:Horse_Gram_BNC.jpg",
+      "sha256": "3ebbf31a9af21eccd7f52053ebc8ee0af20dd0f7edbb389e18a4e1f5613b6a75"
+    },
+    "ladies-finger": {
+      "commodity": "Ladies Finger",
+      "src": "/images/crops/ladies-finger.jpg",
+      "sourceTitle": "File:Hong_Kong_Okra_Aug_25_2012.JPG",
+      "sha256": "9083edb68026e2696e154d6dc15093b20e15230fcfc70e9066486148ebfe395b"
+    },
+    "leafy-vegetable": {
+      "commodity": "Leafy Vegetable",
+      "src": "/images/crops/leafy-vegetable.jpg",
+      "sourceTitle": "File:Amaranthus_viridis_25042014_1.jpg",
+      "sha256": "3acfc9243382c8b7054a4d54cc116d82983c1d6e4c63c4f7b39d372fba3645cd"
+    },
+    "lime": {
+      "commodity": "Lime",
+      "src": "/images/crops/lime.jpg",
+      "sourceTitle": "File:Citrus_×_aurantiifolia_(Christm.)_Swingle_(51906868474).jpg",
+      "sha256": "2baa9a5c9d105a710b936e949e1093e52e254e183e3259dd4b774278c45bfda2"
+    },
+    "cotton-lint": {
+      "commodity": "Lint",
+      "src": "/images/crops/cotton-lint.jpg",
+      "sourceTitle": "File:Bale_of_cotton_at_LA_State_Cotton_Museum_IMG_7387.JPG",
+      "sha256": "5c4cd7bb0ea783a55821512ab295657cdda8719da18086025d044171d27a79e7"
+    },
+    "maize": {
+      "commodity": "Maize",
+      "src": "/images/crops/maize.jpg",
+      "sourceTitle": "File:Maize -Zea mays - corn 03.jpg",
+      "sha256": "00e1019ea3734bf4749e679b1b2b4cc097f77da3371c9b2393bc7f308395ac13"
+    },
+    "marigold": {
+      "commodity": "Marigold(Calcutta)",
+      "src": "/images/crops/marigold.jpg",
+      "sourceTitle": "File:Tagetes_x_erecta1.jpg",
+      "sha256": "ba91d4c48f53278c7eeb41717a9f243522d83a03b8d8e851c0f483ec793b597d"
+    },
+    "mataki": {
+      "commodity": "Mataki",
+      "src": "/images/crops/mataki.jpg",
+      "sourceTitle": "File:Matki.JPG",
+      "sha256": "0c24d4f0a07d4b0b530a338840cc56a89017e53463e13d84c1f8ecb9eb7eaf7a"
+    },
+    "methi-seeds": {
+      "commodity": "Methi Seeds",
+      "src": "/images/crops/methi-seeds.jpg",
+      "sourceTitle": "File:Fenugreek Seeds 01.jpg",
+      "sha256": "b9fd6e414c085260eb5d19644d2940d904b1b883c67fae85f8f108e7fd3a74ea"
+    },
+    "mosambi": {
+      "commodity": "Mousambi(Sweet Lime)",
+      "src": "/images/crops/mosambi.jpg",
+      "sourceTitle": "File:Citrus_limetta.jpeg",
+      "sha256": "9738795650d0fb5e0eb31e09185d6b6f48fe0cd8b1ae9f18ab2b1174fab29327"
+    },
+    "mustard": {
+      "commodity": "Mustard",
+      "src": "/images/crops/mustard.png",
+      "sourceTitle": "File:Mustard.png",
+      "sha256": "83dcb4bbce9c503105077388df10f8af01b8d306a7fa1b8be2bced6a7f73b012"
+    },
+    "onion": {
+      "commodity": "Onion",
+      "src": "/images/crops/onion.jpg",
+      "sourceTitle": "File:Mixed_onions.jpg",
+      "sha256": "d46921748353c13e337475757af7b4c7a9b9a6e6f445558561c69fb194fc453c"
+    },
+    "orange": {
+      "commodity": "Orange",
+      "src": "/images/crops/orange.jpg",
+      "sourceTitle": "File:Citrus_reticulata_April_2013_Nordbaden.JPG",
+      "sha256": "5f9b32001a9d3599266de9acc910c55b9a068272f43798495dcf05def37ba8f7"
+    },
+    "paddy": {
+      "commodity": "Paddy(Common)",
+      "src": "/images/crops/paddy.jpg",
+      "sourceTitle": "File:Mature_Rice_(India)_by_Augustus_Binu.jpg",
+      "sha256": "c757369266a328bcae4f9d80b02e45c95d414125c885c538649cc3823e833a8d"
+    },
+    "papaya": {
+      "commodity": "Papaya",
+      "src": "/images/crops/papaya.jpg",
+      "sourceTitle": "File:Papaya fruit hanging from the tree.jpg",
+      "sha256": "ea91250ed24bb40e8f58fb621d71f6768daf7d2d12b5b7d0b0bb8f7274793a5e"
+    },
+    "peas-wet": {
+      "commodity": "Peas Wet",
+      "src": "/images/crops/peas-wet.jpg",
+      "sourceTitle": "File:Sugar_Snap_Pea.JPG",
+      "sha256": "3fe2319a0ecd53241382fe84bc1b7d2d729bd9b3840adb6bda99eeed53fbccb3"
+    },
+    "pineapple": {
+      "commodity": "Pineapple",
+      "src": "/images/crops/pineapple.jpg",
+      "sourceTitle": "File:കൈതച്ചക്ക.jpg",
+      "sha256": "21d74f5687945b26279207f64c3eecfaf77513a5cc4dde1be456bc593fb63d4c"
+    },
+    "pomegranate": {
+      "commodity": "Pomegranate",
+      "src": "/images/crops/pomegranate.jpg",
+      "sourceTitle": "File:Pomegranate_Juice_(2019).jpg",
+      "sha256": "c72e23257427db556ab3b88e0ad2efd57b85b220c641de4f92c6d14bf470298c"
+    },
+    "potato": {
+      "commodity": "Potato",
+      "src": "/images/crops/potato.jpg",
+      "sourceTitle": "File:Patates.jpg",
+      "sha256": "11033a7c2829a64e0bdea7ce770908dbbb39542cce2a8bcdb49e1a4327f3c7a7"
+    },
+    "radish": {
+      "commodity": "Raddish",
+      "src": "/images/crops/radish.png",
+      "sourceTitle": "File:Different_kinds_of_White_Radish.png",
+      "sha256": "69085f69484a2fb7f1bb391cfe125ebe04e02aa09298d8242ada70df9871a4c5"
+    },
+    "ragi-finger-millet": {
+      "commodity": "Ragi(Finger Millet)",
+      "src": "/images/crops/ragi-finger-millet.jpg",
+      "sourceTitle": "File:Finger_millet_3_11-21-02.jpg",
+      "sha256": "2a288046921224e79222fc5f1a95d8f5fb1118244f6bcbdf7c2f4cfcc7a84a56"
+    },
+    "red-gram-dal": {
+      "commodity": "Red gram split/Arhar dal/Tur dal",
+      "src": "/images/crops/red-gram-dal.jpg",
+      "sourceTitle": "File:Pigeon pea (Red gram, Thuvarai in Tamil) 02.jpg",
+      "sha256": "d166467146eb6cf5332fa7b384d6d39f1ab53c0880d6b591a9ffaab858460320"
+    },
+    "red-gram-whole": {
+      "commodity": "Red gram/Arhar/Tur(whole)",
+      "src": "/images/crops/red-gram-whole.jpg",
+      "sourceTitle": "File:Cajanus_cajan_Blanco1.167-cropped.jpg",
+      "sha256": "ae181ce98c76079b55a4d8c6225adf299184c4d069aba3d0147a75d84b704b95"
+    },
+    "rice": {
+      "commodity": "Rice",
+      "src": "/images/crops/rice.jpg",
+      "sourceTitle": "File:Half_a_cup_of_rice._Brown_rice_is_the_best_choice.JPG",
+      "sha256": "d2fcd468fe60112070b5540f0252c76e521b4dedb54a8dd107babcd0322b1d38"
+    },
+    "ridge-gourd": {
+      "commodity": "Ridgeguard(Tori)",
+      "src": "/images/crops/ridge-gourd.jpg",
+      "sourceTitle": "File:Luffa_acutangula_Chinese_okra.jpg",
+      "sha256": "81f1d3f6b59c47163927c71962b7a69914f790df66120a206261a9d45597f067"
+    },
+    "rose-loose": {
+      "commodity": "Rose(Loose))",
+      "src": "/images/crops/rose-loose.jpg",
+      "sourceTitle": "File:مراسم_گلابگیری_در_قمصر_کاشان_Golabgiri_(\"making_Rosewater\")_-_Ghamsar-_Kashan-_Iran_19.jpg",
+      "sha256": "647ed450642a3b00f3faea285e7ba53aa564adef4fabe8ae14852ee5cc6e4963"
+    },
+    "safflower": {
+      "commodity": "Safflower",
+      "src": "/images/crops/safflower.jpg",
+      "sourceTitle": "File:Safflower.jpg",
+      "sha256": "c1e11f7d621eb21b3097a2d3338e1c9c7cdc31f9044767790da595ed197c50d5"
+    },
+    "little-millet": {
+      "commodity": "Same/Savi",
+      "src": "/images/crops/little-millet.jpg",
+      "sourceTitle": "File:A_crop_\"samai_\"_grown_in_the_rain_water_only_itself.jpg",
+      "sha256": "7ed839b39d6b70dc3e1bded01181a207aecffc5bc891281f3df6ae916ce4e518"
+    },
+    "chayote-seemebadnekai": {
+      "commodity": "Seemebadnekai",
+      "src": "/images/crops/chayote-seemebadnekai.jpg",
+      "sourceTitle": "File:Chayote_BNC.jpg",
+      "sha256": "cf34e6cff802bd5b50fff724b3fbaf498577b2977ce9a16ba1029fcf3627adcc"
+    },
+    "custard-apple-seetapal": {
+      "commodity": "Seetapal",
+      "src": "/images/crops/custard-apple-seetapal.jpg",
+      "sourceTitle": "File:Sugar_apple_on_tree.jpg",
+      "sha256": "239160abe8e570d8e41747e80d28cec0d41be4ccc27369711580aaa59babf07c"
+    },
+    "sesamum": {
+      "commodity": "Sesamum(Sesame,Gingelly,Til)",
+      "src": "/images/crops/sesamum.jpg",
+      "sourceTitle": "File:Sesame Seed Candy.jpg",
+      "sha256": "853d0f192eab3434fe52a4e7f136810b5bf8ebbc94a91f8dfa1a8e4484fcb97f"
+    },
+    "snake-gourd": {
+      "commodity": "Snakeguard",
+      "src": "/images/crops/snake-gourd.jpg",
+      "sourceTitle": "File:Trichosanthes_cucumerina_var._anguina_compose.jpg",
+      "sha256": "1d2d9c91e782c10d62dfe984c6b2ba2c2e655d4d9100ccc48eee50d25b6e75fb"
+    },
+    "soyabean": {
+      "commodity": "Soyabean",
+      "src": "/images/crops/soyabean.jpg",
+      "sourceTitle": "File:Soybean.USDA.jpg",
+      "sha256": "eba44222f6461b6c503611e8ed69fc1089e634e32d04fadbf1617241c4e529a3"
+    },
+    "sunflower-seed": {
+      "commodity": "Sunflower/Sunflower Seed",
+      "src": "/images/crops/sunflower-seed.jpg",
+      "sourceTitle": "File:Sunflower_Seeds_Kaldari.jpg",
+      "sha256": "a9a1cc8b190ff345438a734f5c5c897d2ff3ddf6efccf1059a027f628f41d02b"
+    },
+    "sweet-potato": {
+      "commodity": "Sweet Potato",
+      "src": "/images/crops/sweet-potato.jpg",
+      "sourceTitle": "File:Ipomoea_batatas_006.JPG",
+      "sha256": "a3075c7f2b757492122facef2c15434114e0feff4109177b8d7a2414006ada1e"
+    },
+    "sweet-pumpkin": {
+      "commodity": "Sweet Pumpkin",
+      "src": "/images/crops/sweet-pumpkin.jpg",
+      "sourceTitle": "File:FrenchMarketPumpkinsB.jpg",
+      "sha256": "80b559fda30bca2e15d2dd94279b95c1ed754d77ca9006afcc36574a7e3913b9"
+    },
+    "tamarind-fruit": {
+      "commodity": "Tamarind Fruit",
+      "src": "/images/crops/tamarind-fruit.jpg",
+      "sourceTitle": "File:Tamarindus_indica_pods.JPG",
+      "sha256": "ff67fc7a51a1d22266e8467f3cd11b80e2aada6e96d5b2a29a127cd1052976f2"
+    },
+    "tender-coconut": {
+      "commodity": "Tender Coconut",
+      "src": "/images/crops/tender-coconut.jpg",
+      "sourceTitle": "File:Young_Coconut_Drink.jpg",
+      "sha256": "77343efb349fc67c1fb1aa65c6d03a3023dd013085c3a301e50679f2abc8e3aa"
+    },
+    "thogrikai": {
+      "commodity": "Thogrikai",
+      "src": "/images/crops/thogrikai.jpg",
+      "sourceTitle": "File:Pigeon pea pods dried.jpg",
+      "sha256": "28fe22df6473bb93abe5b9ac7e2b9a23b21b8b92969edbec96d6e60076b9376b"
+    },
+    "thondekai-ivy-gourd": {
+      "commodity": "Thondekai",
+      "src": "/images/crops/thondekai-ivy-gourd.jpg",
+      "sourceTitle": "File:Coccinia_grandis_fruit.jpg",
+      "sha256": "8159fefd812c19354361d062c5f022137c646d22ef4e3c887891375e6cc1e294"
+    },
+    "tomato": {
+      "commodity": "Tomato",
+      "src": "/images/crops/tomato.jpg",
+      "sourceTitle": "File:Tomato_je.jpg",
+      "sha256": "9d3649f7e781d69fae0e7b36493651a0124784580164426a62f8ff7d75386cb7"
+    },
+    "watermelon": {
+      "commodity": "Water Melon",
+      "src": "/images/crops/watermelon.jpg",
+      "sourceTitle": "File:Taiwan_2009_Tainan_City_Organic_Farm_Watermelon_FRD_7962.jpg",
+      "sha256": "53ee37d4f19ba8bc7955dc1ee981be9273faedde5cdecf561ceb7811f2001866"
+    },
+    "wheat": {
+      "commodity": "Wheat",
+      "src": "/images/crops/wheat.jpg",
+      "sourceTitle": "File:Vehnäpelto_6.jpg",
+      "sha256": "848a99b56254078c6c680308d56b22b09ceb4b2b6cd56e7f3b63e6484990e14b"
+    },
+    "white-pumpkin": {
+      "commodity": "White Pumpkin",
+      "src": "/images/crops/white-pumpkin.jpg",
+      "sourceTitle": "File:Benincasa_hispida_compose.jpg",
+      "sha256": "1f8ce87fe159b7087f086c825274449bdb57255e3c50f1acce490006dd8d7c7e"
+    },
+    "sugarcane": {
+      "commodity": "Sugarcane",
+      "src": "/images/crops/sugarcane.jpg",
+      "sourceTitle": "File:Starr 081229-0484 Saccharum officinarum.jpg",
+      "sha256": "6027cf18479bf17350d42c8b7d8de1a2aba4e693e7fd81ddf14a1dcb503a22e3"
+    },
+    "bengal-gram-whole": {
+      "commodity": "Bengal Gram(Gram)(Whole)",
+      "src": "/images/crops/bengal-gram-whole.jpg",
+      "sourceTitle": "File:India - Varanasi green peas - 2714.jpg",
+      "sha256": "45bdcefcb3c03ca0cad8f7f359f9a25474084380d9290b0da093e14279bc49b5"
+    },
+    "tamarind-seed": {
+      "commodity": "Tamarind Seed",
+      "src": "/images/crops/tamarind-seed.jpg",
+      "sourceTitle": "File:Tamarind fruits (Tamarindus indica 'Si Thong').jpg",
+      "sha256": "0d56d9cce040a97153eeb67d43aa46e5090e7f92840040e8fae76a12e1fcf179"
+    },
+    "turmeric": {
+      "commodity": "Turmeric",
+      "src": "/images/crops/turmeric.jpg",
+      "sourceTitle": "File:Turmeric (Haldi) 04.jpg",
+      "sha256": "2786ef4264fb706a5bd2b61c1fe95000f516f686199918c84c87049c08ebcf2e"
+    }
+  }
+}

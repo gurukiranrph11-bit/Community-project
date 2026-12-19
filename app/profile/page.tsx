@@ -28,6 +28,7 @@ import {
   upsertFarmerProfile,
   type FarmerProfile,
 } from "@/lib/farmer-profile";
+import { getCropImage } from "@/lib/cropImages";
 import { getCropDisplay } from "@/lib/i18n";
 import { fetchDistinctCommoditiesFromSupabase } from "@/lib/mandi-data";
 
@@ -380,20 +381,30 @@ function ProfileEditor({ user, initialProfile, onSaved }: ProfileEditorProps) {
           {availableCommodities.map((commodity) => {
             const selected = selectedCommodities.includes(commodity);
             const display = getCropDisplay(commodity, locale);
+            const cropImage = getCropImage(commodity);
             return (
               <GlassShatterButton
                 key={commodity}
                 type="button"
                 aria-pressed={selected}
                 onClick={() => toggleCommodity(commodity)}
-                className={`flex min-h-[48px] cursor-pointer items-center justify-between gap-2 rounded-2xl px-3 py-2.5 text-left text-xs font-bold transition-all ${
+                className={`flex min-h-[52px] cursor-pointer items-center justify-between gap-2 rounded-2xl px-2.5 py-2 text-left text-xs font-bold transition-all ${
                   selected
                     ? "border-2 border-amber-500 bg-gradient-to-br from-amber-100 via-amber-50 to-orange-100 text-amber-950 shadow-sm"
                     : "border border-stone-200 bg-white text-slate-700 hover:bg-amber-50/50"
                 }`}
               >
-                <span className="line-clamp-2 leading-snug">
-                  {display.name}
+                <span className="flex min-w-0 items-center gap-2">
+                  <Image
+                    src={cropImage.src}
+                    alt={display.name}
+                    width={28}
+                    height={28}
+                    className="h-7 w-7 shrink-0 rounded-lg border border-amber-200/70 object-cover"
+                  />
+                  <span className="line-clamp-2 leading-snug">
+                    {display.name}
+                  </span>
                 </span>
                 {selected && (
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-500 text-white">

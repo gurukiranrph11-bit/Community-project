@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Bookmark,
@@ -13,6 +14,7 @@ import {
 import { useAuthAndSaved } from "@/components/AuthAndSavedProvider";
 import { GlassShatterButton } from "@/components/GlassShatterButton";
 import { useLanguage } from "@/components/LanguageProvider";
+import { getCropImage } from "@/lib/cropImages";
 import { formatINR, getCropDisplay } from "@/lib/i18n";
 
 export function SavedCalculationsDrawer() {
@@ -131,14 +133,23 @@ export function SavedCalculationsDrawer() {
                       className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h3 className="truncate text-sm font-extrabold text-slate-900">
-                            {cropDisplay.name}
-                          </h3>
-                          <p className="truncate text-xs font-medium text-stone-500">
-                            {varietyLabel} • {item.quantity_quintals}{" "}
-                            {t.controls.qtlUnit}
-                          </p>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <Image
+                            src={getCropImage(item.commodity).src}
+                            alt={cropDisplay.name}
+                            width={36}
+                            height={36}
+                            className="h-9 w-9 shrink-0 rounded-xl border border-amber-200/80 object-cover"
+                          />
+                          <div className="min-w-0">
+                            <h3 className="truncate text-sm font-extrabold text-slate-900">
+                              {cropDisplay.name}
+                            </h3>
+                            <p className="truncate text-xs font-medium text-stone-500">
+                              {varietyLabel} • {item.quantity_quintals}{" "}
+                              {t.controls.qtlUnit}
+                            </p>
+                          </div>
                         </div>
 
                         <button

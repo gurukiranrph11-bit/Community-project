@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { GlassShatterButton } from "@/components/GlassShatterButton";
 import { useLanguage } from "@/components/LanguageProvider";
+import { getCropImageSrc } from "@/lib/cropImages";
 import { formatINR } from "@/lib/i18n";
 import { getSupabaseClient } from "@/lib/supabase";
 
@@ -345,7 +346,13 @@ export default function LoginPage() {
                         : "border-white/15 bg-white/5 text-white/90 hover:border-amber-300/40 hover:bg-white/15"
                     }`}
                   >
-                    <span aria-hidden="true">{preset.emoji}</span>
+                    <Image
+                      src={getCropImageSrc(preset.labelEn)}
+                      alt={locale === "kn" ? preset.labelKn : preset.labelEn}
+                      width={22}
+                      height={22}
+                      className="h-5 w-5 shrink-0 rounded-full border border-white/40 object-cover"
+                    />
                     <span className="truncate">
                       {locale === "kn" ? preset.labelKn : preset.labelEn}
                     </span>
