@@ -111,8 +111,6 @@ export interface Translations {
     customDistanceBadge: string;
     listenButton: string;
     stopListeningButton: string;
-    voiceNoKannadaNotice: string;
-    voiceNoSpeechSupportNotice: string;
     leftDestinationLabel: string;
     leftDestinationAutoTag: string;
     leftDestinationProfitTag: string;
@@ -430,10 +428,6 @@ export const translations: Record<Locale, Translations> = {
       customDistanceBadge: "ಕಸ್ಟಮ್",
       listenButton: "ಕೇಳಿ",
       stopListeningButton: "ನಿಲ್ಲಿಸಿ",
-      voiceNoKannadaNotice:
-        "ಈ ಬ್ರೌಸರ್ ಅಥವಾ ಸಾಧನದಲ್ಲಿ ಕನ್ನಡ ಧ್ವನಿ (Kannada Voice) ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಸಾಧನದ TTS ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ ಕನ್ನಡ ಧ್ವನಿಯನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಿ.",
-      voiceNoSpeechSupportNotice:
-        "ನಿಮ್ಮ ಬ್ರೌಸರ್ ಧ್ವನಿ ಓದುವಿಕೆಯನ್ನು ಬೆಂಬಲಿಸುವುದಿಲ್ಲ.",
       leftDestinationLabel: "ಗಮ್ಯಸ್ಥಾನ (To)",
       leftDestinationAutoTag: "#1 ಅತಿ ಹೆಚ್ಚು ಲಾಭ • ಸ್ವಯಂ-ಆಯ್ಕೆ",
       leftDestinationProfitTag: "ಅತಿ ಹೆಚ್ಚು ಲಾಭ",
@@ -867,10 +861,6 @@ export const translations: Record<Locale, Translations> = {
       customDistanceBadge: "Custom",
       listenButton: "Listen",
       stopListeningButton: "Stop",
-      voiceNoKannadaNotice:
-        "No Kannada TTS voice is installed on this browser/device.",
-      voiceNoSpeechSupportNotice:
-        "Voice readout is not supported in this browser.",
       leftDestinationLabel: "Destination (To)",
       leftDestinationAutoTag: "Auto-Locked #1",
       leftDestinationProfitTag: "Highest Net Profit",

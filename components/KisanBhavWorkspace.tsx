@@ -362,82 +362,39 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   );
 
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
-  const availableVoicesRef = useRef<SpeechSynthesisVoice[]>([]);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      return;
-    }
-    const synth = window.speechSynthesis;
-    const syncVoices = () => {
-      availableVoicesRef.current = synth.getVoices();
-    };
-    syncVoices();
-    synth.addEventListener("voiceschanged", syncVoices);
-    return () => {
-      synth.removeEventListener("voiceschanged", syncVoices);
-    };
-  }, []);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const stopSpeech = useCallback(() => {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
+    const activeAudio = audioRef.current;
+    if (activeAudio) {
+      activeAudio.onended = null;
+      activeAudio.onerror = null;
+      activeAudio.pause();
+      activeAudio.currentTime = 0;
+      audioRef.current = null;
     }
     setIsSpeaking(false);
   }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
     const frameId = window.requestAnimationFrame(() => {
-      setIsSpeaking(false);
-      setVoiceNotice(null);
+      stopSpeech();
     });
     return () => {
       window.cancelAnimationFrame(frameId);
-      if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
+      const activeAudio = audioRef.current;
+      if (activeAudio) {
+        activeAudio.onended = null;
+        activeAudio.onerror = null;
+        activeAudio.pause();
+        activeAudio.currentTime = 0;
+        audioRef.current = null;
       }
     };
-  }, [locale, activeDestinationMandi?.market]);
-
-  const loadSpeechVoices = useCallback(
-    async (synth: SpeechSynthesis): Promise<SpeechSynthesisVoice[]> => {
-      const immediate = synth.getVoices();
-      if (immediate.length > 0) {
-        availableVoicesRef.current = immediate;
-        return immediate;
-      }
-      if (availableVoicesRef.current.length > 0) {
-        return availableVoicesRef.current;
-      }
-
-      return new Promise((resolve) => {
-        let settled = false;
-        const finish = () => {
-          if (settled) return;
-          settled = true;
-          synth.removeEventListener("voiceschanged", handleVoicesChanged);
-          const loaded = synth.getVoices();
-          availableVoicesRef.current = loaded;
-          resolve(loaded);
-        };
-        const handleVoicesChanged = () => finish();
-        synth.addEventListener("voiceschanged", handleVoicesChanged);
-        setTimeout(finish, 350);
-      });
-    },
-    []
-  );
+  }, [locale, activeDestinationMandi?.market, stopSpeech]);
 
   const handleToggleVoiceReadout = useCallback(async () => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      setVoiceNotice(t.routing.voiceNoSpeechSupportNotice);
-      return;
-    }
+    if (typeof window === "undefined") return;
 
     if (isSpeaking) {
       stopSpeech();
@@ -446,87 +403,69 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
 
     if (!activeDestinationMandi) return;
 
-    setVoiceNotice(null);
-    const synth = window.speechSynthesis;
-    synth.cancel();
+    stopSpeech();
 
-    const voices = await loadSpeechVoices(synth);
     const roundedNetProfit = String(Math.round(activeDestinationMandi.totalNet));
     const roundedTransportCost = String(
       Math.round(activeDestinationMandi.transportTotal)
     );
 
+    let spokenText: string;
     if (locale === "kn") {
-      const knVoice = voices.find(
-        (v) =>
-          v.lang.toLowerCase().startsWith("kn") ||
-          v.name.toLowerCase().includes("kannada")
-      );
-
-      if (!knVoice) {
-        setIsSpeaking(false);
-        setVoiceNotice(t.routing.voiceNoKannadaNotice);
-        return;
-      }
-
       const rawKnMarket =
         t.markets[activeDestinationMandi.market] ??
         (t.districts[activeDestinationMandi.district]
           ? `${t.districts[activeDestinationMandi.district]} ಎಪಿಎಂಸಿ`
           : activeDestinationMandi.market);
       const spokenMarketKn = rawKnMarket.replace(/\bAPMC\b/gi, "ಎಪಿಎಂಸಿ");
-
-      const utterance = new SpeechSynthesisUtterance(
-        t.routing.voiceSummaryText(
-          spokenMarketKn,
-          activeDestinationMandi.distanceKm,
-          roundedNetProfit,
-          roundedTransportCost
-        )
+      spokenText = t.routing.voiceSummaryText(
+        spokenMarketKn,
+        activeDestinationMandi.distanceKm,
+        roundedNetProfit,
+        roundedTransportCost
       );
-      utterance.voice = knVoice;
-      utterance.lang = "kn-IN";
-      utterance.rate = 0.9;
-      utterance.onend = () => setIsSpeaking(false);
-      utterance.onerror = () => {
-        setIsSpeaking(false);
-        setVoiceNotice(t.routing.voiceNoKannadaNotice);
-      };
-      setIsSpeaking(true);
-      synth.speak(utterance);
-      return;
-    }
-
-    const marketEn =
-      t.markets[activeDestinationMandi.market] ?? activeDestinationMandi.market;
-    const utterance = new SpeechSynthesisUtterance(
-      t.routing.voiceSummaryText(
+    } else {
+      const marketEn =
+        t.markets[activeDestinationMandi.market] ??
+        activeDestinationMandi.market;
+      spokenText = t.routing.voiceSummaryText(
         marketEn,
         activeDestinationMandi.distanceKm,
         roundedNetProfit,
         roundedTransportCost
-      )
-    );
-    utterance.lang = "en-IN";
-    utterance.rate = 0.9;
-    const enVoice =
-      voices.find((v) => v.lang.toLowerCase().startsWith("en-in")) ??
-      voices.find((v) => v.lang.toLowerCase().startsWith("en"));
-    if (enVoice) {
-      utterance.voice = enVoice;
+      );
     }
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
+
+    const url = `/api/tts?lang=${encodeURIComponent(locale)}&text=${encodeURIComponent(
+      spokenText
+    )}`;
+    const audio = new Audio(url);
+    audioRef.current = audio;
+
+    audio.onended = () => {
+      if (audioRef.current === audio) {
+        audioRef.current = null;
+      }
+      setIsSpeaking(false);
+    };
+
+    audio.onerror = () => {
+      if (audioRef.current === audio) {
+        audioRef.current = null;
+      }
+      setIsSpeaking(false);
+    };
+
     setIsSpeaking(true);
-    synth.speak(utterance);
-  }, [
-    activeDestinationMandi,
-    isSpeaking,
-    loadSpeechVoices,
-    locale,
-    stopSpeech,
-    t,
-  ]);
+    try {
+      await audio.play();
+    } catch {
+      if (audioRef.current === audio) {
+        audioRef.current = null;
+      }
+      setIsSpeaking(false);
+    }
+  }, [activeDestinationMandi, isSpeaking, locale, stopSpeech, t]);
 
   const extraGain = useMemo(() => {
     if (!bestMandi) {
@@ -1165,7 +1104,6 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
               setSaveStatus("idle");
             }}
             isSpeaking={isSpeaking}
-            voiceNotice={voiceNotice}
             onToggleSpeak={handleToggleVoiceReadout}
             todayIso={todayIso}
           />

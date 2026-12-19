@@ -60,7 +60,6 @@ interface OriginDestinationPanelProps {
   selectedDestinationMarket: string | null;
   onSelectDestinationMarket: (market: string | null) => void;
   isSpeaking: boolean;
-  voiceNotice?: string | null;
   onToggleSpeak: () => void;
   todayIso: string;
 }
@@ -84,7 +83,6 @@ export function OriginDestinationPanel({
   selectedDestinationMarket,
   onSelectDestinationMarket,
   isSpeaking,
-  voiceNotice = null,
   onToggleSpeak,
   todayIso,
 }: OriginDestinationPanelProps) {
@@ -1025,15 +1023,6 @@ export function OriginDestinationPanel({
                     </span>
                   )}
                 </div>
-
-                {voiceNotice && (
-                  <p
-                    role="status"
-                    className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950"
-                  >
-                    {voiceNotice}
-                  </p>
-                )}
               </div>
             </motion.div>
           </AnimatePresence>
