@@ -46,6 +46,7 @@ import {
 } from "@/lib/distanceEngine";
 import { upsertFarmerProfile } from "@/lib/farmer-profile";
 import type { SavedCalculation } from "@/lib/saved-calculations";
+import { getSupabaseClient } from "@/lib/supabase";
 import {
   formatArrivalDate,
   formatINR,
@@ -362,6 +363,9 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   );
 
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [authPromptReason, setAuthPromptReason] = useState<
+    "gps" | "voice" | null
+  >(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const stopSpeech = useCallback(() => {
@@ -401,9 +405,31 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
       return;
     }
 
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setAuthPromptReason("voice");
+      return;
+    }
+
+    const {
+      data: { user: verifiedUser },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !verifiedUser) {
+      setAuthPromptReason("voice");
+      return;
+    }
+
     if (!activeDestinationMandi) return;
 
     stopSpeech();
+
+    const fullName =
+      (verifiedUser.user_metadata?.full_name as string | undefined) ||
+      (verifiedUser.user_metadata?.name as string | undefined) ||
+      verifiedUser.email?.split("@")[0] ||
+      (locale === "kn" ? "ರೈತರೇ" : "Farmer");
 
     const roundedNetProfit = String(Math.round(activeDestinationMandi.totalNet));
     const roundedTransportCost = String(
@@ -419,6 +445,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
           : activeDestinationMandi.market);
       const spokenMarketKn = rawKnMarket.replace(/\bAPMC\b/gi, "ಎಪಿಎಂಸಿ");
       spokenText = t.routing.voiceSummaryText(
+        fullName,
         spokenMarketKn,
         activeDestinationMandi.distanceKm,
         roundedNetProfit,
@@ -429,6 +456,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
         t.markets[activeDestinationMandi.market] ??
         activeDestinationMandi.market;
       spokenText = t.routing.voiceSummaryText(
+        fullName,
         marketEn,
         activeDestinationMandi.distanceKm,
         roundedNetProfit,
@@ -1069,6 +1097,9 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
           <OriginDestinationPanel
             origin={origin}
             isAuthenticated={Boolean(user)}
+            authPromptReason={authPromptReason}
+            onRequestAuthPrompt={(reason) => setAuthPromptReason(reason)}
+            onDismissAuthPrompt={() => setAuthPromptReason(null)}
             gpsLocalityStatus={gpsLocalityStatus}
             supabaseDistricts={supabaseDistricts}
             onOriginChange={(nextOrigin) => {

@@ -92,6 +92,8 @@ export interface Translations {
     gpsRefiningNote: string;
     gpsSignInRequiredTitle: string;
     gpsSignInRequiredBody: string;
+    voiceSignInRequiredTitle: string;
+    voiceSignInRequiredBody: string;
     gpsGoogleSignInCta: string;
     gpsSavedInProfileNote: string;
     toBadge: string;
@@ -115,6 +117,7 @@ export interface Translations {
     leftDestinationAutoTag: string;
     leftDestinationProfitTag: string;
     voiceSummaryText: (
+      farmerName: string,
       marketName: string,
       distanceKm: number,
       netProfit: string,
@@ -408,6 +411,9 @@ export const translations: Record<Locale, Translations> = {
       gpsSignInRequiredTitle: "Google ಸೈನ್-ಇನ್ ಅಗತ್ಯವಿದೆ",
       gpsSignInRequiredBody:
         "ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಪತ್ತೆಹಚ್ಚಲು ಮತ್ತು ಉಳಿಸಲು ದಯವಿಟ್ಟು Google ನೊಂದಿಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.",
+      voiceSignInRequiredTitle: "ಧ್ವನಿ ಮಾಹಿತಿಗಾಗಿ Google ಸೈನ್-ಇನ್ ಅಗತ್ಯವಿದೆ",
+      voiceSignInRequiredBody:
+        "ವೈಯಕ್ತಿಕಗೊಳಿಸಿದ ಕನ್ನಡ ಧ್ವನಿ ಮಂಡಿ ವಿವರವನ್ನು ಕೇಳಲು ದಯವಿಟ್ಟು Google ನೊಂದಿಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.",
       gpsGoogleSignInCta: "Google ನೊಂದಿಗೆ ಮುಂದುವರಿಯಿರಿ",
       gpsSavedInProfileNote: "ನಿಮ್ಮ ಖಾತೆಯಲ್ಲಿ ಉಳಿಸಿದ ಸ್ಥಳ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಲೋಡ್ ಆಗಿದೆ.",
       toBadge: "ಗಮ್ಯಸ್ಥಾನ: ಅತಿ ಹೆಚ್ಚು ಲಾಭದಾಯಕ ಎಪಿಎಂಸಿ",
@@ -432,12 +438,13 @@ export const translations: Record<Locale, Translations> = {
       leftDestinationAutoTag: "#1 ಅತಿ ಹೆಚ್ಚು ಲಾಭ • ಸ್ವಯಂ-ಆಯ್ಕೆ",
       leftDestinationProfitTag: "ಅತಿ ಹೆಚ್ಚು ಲಾಭ",
       voiceSummaryText: (
+        farmerName: string,
         marketName: string,
         distanceKm: number,
         netProfit: string,
         transportCost: string
       ) =>
-        `ನಿಮ್ಮ ಬೆಳೆಗೆ ಅತಿ ಹೆಚ್ಚು ಲಾಭ ನೀಡುವ ಮಾರುಕಟ್ಟೆ ${marketName}. ದೂರ ${distanceKm} ಕಿಲೋಮೀಟರ್. ನಿವ್ವಳ ಲಾಭ ${netProfit} ರೂಪಾಯಿ. ಸಾಗಣೆ ವೆಚ್ಚ ${transportCost} ರೂಪಾಯಿ.`,
+        `ನಮಸ್ಕಾರ ${farmerName}, ಇಂದು ನಿಮ್ಮ ಬೆಳೆಗೆ ಅತಿ ಹೆಚ್ಚು ಲಾಭ ನೀಡುವ ಮಾರುಕಟ್ಟೆ ${marketName}. ದೂರ ${distanceKm} ಕಿಲೋಮೀಟರ್. ನಿವ್ವಳ ಲಾಭ ${netProfit} ರೂಪಾಯಿ. ಸಾಗಣೆ ವೆಚ್ಚ ${transportCost} ರೂಪಾಯಿ.`,
     },
     controls: {
       heading: "ಬೆಳೆ ಮತ್ತು ವೆಚ್ಚದ ವಿವರ",
@@ -841,6 +848,9 @@ export const translations: Record<Locale, Translations> = {
       gpsSignInRequiredTitle: "Sign in with Google Required",
       gpsSignInRequiredBody:
         "Please sign in with Google to detect and save your location.",
+      voiceSignInRequiredTitle: "Sign in with Google for Voice Updates",
+      voiceSignInRequiredBody:
+        "Please sign in with Google to unlock personalized Kannada & English voice profit updates.",
       gpsGoogleSignInCta: "Continue with Google",
       gpsSavedInProfileNote: "Loaded your saved farm location.",
       toBadge: "To: #1 Most Profitable APMC",
@@ -865,12 +875,13 @@ export const translations: Record<Locale, Translations> = {
       leftDestinationAutoTag: "Auto-Locked #1",
       leftDestinationProfitTag: "Highest Net Profit",
       voiceSummaryText: (
+        farmerName: string,
         marketName: string,
         distanceKm: number,
         netProfit: string,
         transportCost: string
       ) =>
-        `The highest net profit market for your crop is ${marketName}. Distance ${distanceKm} kilometers. Net profit ${netProfit} rupees. Transport cost ${transportCost} rupees.`,
+        `Hello ${farmerName}, today's highest profit market for your crop is ${marketName}, ${distanceKm} kilometers away. Your net profit is ${netProfit} rupees after ${transportCost} rupees transport cost.`,
     },
     controls: {
       heading: "Crop & Costs",

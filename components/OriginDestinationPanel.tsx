@@ -44,6 +44,9 @@ import { getSupabaseClient } from "@/lib/supabase";
 interface OriginDestinationPanelProps {
   origin: OriginLocation;
   isAuthenticated: boolean;
+  authPromptReason: "gps" | "voice" | null;
+  onRequestAuthPrompt: (reason: "gps" | "voice") => void;
+  onDismissAuthPrompt: () => void;
   gpsLocalityStatus: "idle" | "refining" | "resolved" | "saved" | "fallback";
   supabaseDistricts?: string[];
   onOriginChange: (nextOrigin: OriginLocation) => void;
@@ -67,6 +70,9 @@ interface OriginDestinationPanelProps {
 export function OriginDestinationPanel({
   origin,
   isAuthenticated,
+  authPromptReason,
+  onRequestAuthPrompt,
+  onDismissAuthPrompt,
   gpsLocalityStatus,
   supabaseDistricts = [],
   onOriginChange,
@@ -96,7 +102,6 @@ export function OriginDestinationPanel({
   );
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [isLocatingGps, setIsLocatingGps] = useState<boolean>(false);
-  const [showGpsAuthPrompt, setShowGpsAuthPrompt] = useState<boolean>(false);
   const [isGoogleRedirecting, setIsGoogleRedirecting] = useState<boolean>(false);
   const [googleAuthError, setGoogleAuthError] = useState<string | null>(null);
   const [gpsStatusMessage, setGpsStatusMessage] = useState<{
@@ -295,7 +300,7 @@ export function OriginDestinationPanel({
 
     const supabase = getSupabaseClient();
     if (!supabase) {
-      setShowGpsAuthPrompt(true);
+      onRequestAuthPrompt("gps");
       return;
     }
 
@@ -305,7 +310,7 @@ export function OriginDestinationPanel({
     } = await supabase.auth.getUser();
 
     if (authError || !user || !isAuthenticated) {
-      setShowGpsAuthPrompt(true);
+      onRequestAuthPrompt("gps");
       return;
     }
 
@@ -428,9 +433,9 @@ export function OriginDestinationPanel({
             )}
           </GlassShatterButton>
 
-          {/* Google Sign-In Required Modal Gate for GPS */}
+          {/* Google Sign-In Required Modal Gate (shared for GPS & Voice Readout) */}
           <AnimatePresence>
-            {showGpsAuthPrompt && (
+            {authPromptReason && (
               <div
                 className="fixed inset-0 z-50 flex items-center justify-center p-4"
                 role="dialog"
@@ -441,7 +446,7 @@ export function OriginDestinationPanel({
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  onClick={() => setShowGpsAuthPrompt(false)}
+                  onClick={onDismissAuthPrompt}
                   className="fixed inset-0 bg-slate-950/45 backdrop-blur-xs"
                 />
 
@@ -454,7 +459,7 @@ export function OriginDestinationPanel({
                 >
                   <button
                     type="button"
-                    onClick={() => setShowGpsAuthPrompt(false)}
+                    onClick={onDismissAuthPrompt}
                     aria-label="Close sign-in prompt"
                     className="absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-stone-200 bg-white text-stone-600 transition-colors hover:bg-amber-50 hover:text-amber-900"
                   >
@@ -463,23 +468,35 @@ export function OriginDestinationPanel({
 
                   <div className="flex flex-col items-center text-center">
                     <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-300 bg-gradient-to-br from-amber-100 to-orange-100 text-amber-800 shadow-sm">
-                      <LocateFixed className="h-7 w-7" />
+                      {authPromptReason === "voice" ? (
+                        <Volume2 className="h-7 w-7" />
+                      ) : (
+                        <LocateFixed className="h-7 w-7" />
+                      )}
                     </div>
 
                     <h3
                       id="gps-auth-modal-title"
                       className="mt-4 text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl"
                     >
-                      {t.routing.gpsSignInRequiredTitle}
+                      {authPromptReason === "voice"
+                        ? t.routing.voiceSignInRequiredTitle
+                        : t.routing.gpsSignInRequiredTitle}
                     </h3>
 
                     <p className="mt-2 text-xs font-medium leading-relaxed text-stone-700 sm:text-sm">
-                      {t.routing.gpsSignInRequiredBody}
+                      {authPromptReason === "voice"
+                        ? t.routing.voiceSignInRequiredBody
+                        : t.routing.gpsSignInRequiredBody}
                     </p>
                     <p className="mt-1 text-[11px] font-semibold text-stone-500">
-                      {locale === "kn"
-                        ? "Please sign in with Google to detect and save your location."
-                        : "ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಪತ್ತೆಹಚ್ಚಲು ಮತ್ತು ಉಳಿಸಲು ದಯವಿಟ್ಟು Google ನೊಂದಿಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ."}
+                      {authPromptReason === "voice"
+                        ? locale === "kn"
+                          ? "Sign in with Google to unlock personalized voice updates."
+                          : "ವೈಯಕ್ತಿಕಗೊಳಿಸಿದ ಧ್ವನಿ ಮಾಹಿತಿ ಪಡೆಯಲು ದಯವಿಟ್ಟು Google ನೊಂದಿಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ."
+                        : locale === "kn"
+                          ? "Please sign in with Google to detect and save your location."
+                          : "ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಪತ್ತೆಹಚ್ಚಲು ಮತ್ತು ಉಳಿಸಲು ದಯವಿಟ್ಟು Google ನೊಂದಿಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ."}
                     </p>
                   </div>
 
