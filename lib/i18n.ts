@@ -111,10 +111,16 @@ export interface Translations {
     customDistanceBadge: string;
     listenButton: string;
     stopListeningButton: string;
+    voiceNoKannadaNotice: string;
+    voiceNoSpeechSupportNotice: string;
+    leftDestinationLabel: string;
+    leftDestinationAutoTag: string;
+    leftDestinationProfitTag: string;
     voiceSummaryText: (
-      originTaluk: string,
       marketName: string,
-      netProfitPerQtl: string
+      distanceKm: number,
+      netProfit: string,
+      transportCost: string
     ) => string;
   };
   controls: {
@@ -424,12 +430,20 @@ export const translations: Record<Locale, Translations> = {
       customDistanceBadge: "ಕಸ್ಟಮ್",
       listenButton: "ಕೇಳಿ",
       stopListeningButton: "ನಿಲ್ಲಿಸಿ",
+      voiceNoKannadaNotice:
+        "ಈ ಬ್ರೌಸರ್ ಅಥವಾ ಸಾಧನದಲ್ಲಿ ಕನ್ನಡ ಧ್ವನಿ (Kannada Voice) ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಸಾಧನದ TTS ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ ಕನ್ನಡ ಧ್ವನಿಯನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಿ.",
+      voiceNoSpeechSupportNotice:
+        "ನಿಮ್ಮ ಬ್ರೌಸರ್ ಧ್ವನಿ ಓದುವಿಕೆಯನ್ನು ಬೆಂಬಲಿಸುವುದಿಲ್ಲ.",
+      leftDestinationLabel: "ಗಮ್ಯಸ್ಥಾನ (To)",
+      leftDestinationAutoTag: "#1 ಅತಿ ಹೆಚ್ಚು ಲಾಭ • ಸ್ವಯಂ-ಆಯ್ಕೆ",
+      leftDestinationProfitTag: "ಅತಿ ಹೆಚ್ಚು ಲಾಭ",
       voiceSummaryText: (
-        originTaluk: string,
         marketName: string,
-        netProfitPerQtl: string
+        distanceKm: number,
+        netProfit: string,
+        transportCost: string
       ) =>
-        `${originTaluk} ಇಂದ ಕಳುಹಿಸಲು ಅತಿ ಹೆಚ್ಚು ನಿವ್ವಳ ಲಾಭ ನೀಡುವ ಮಂಡಿ ${marketName}. ಪ್ರತಿ ಕ್ವಿಂಟಲ್‌ಗೆ ನಿವ್ವಳ ಲಾಭ ${netProfitPerQtl} ರೂಪಾಯಿಗಳು.`,
+        `ನಿಮ್ಮ ಬೆಳೆಗೆ ಅತಿ ಹೆಚ್ಚು ಲಾಭ ನೀಡುವ ಮಾರುಕಟ್ಟೆ ${marketName}. ದೂರ ${distanceKm} ಕಿಲೋಮೀಟರ್. ನಿವ್ವಳ ಲಾಭ ${netProfit} ರೂಪಾಯಿ. ಸಾಗಣೆ ವೆಚ್ಚ ${transportCost} ರೂಪಾಯಿ.`,
     },
     controls: {
       heading: "ಬೆಳೆ ಮತ್ತು ವೆಚ್ಚದ ವಿವರ",
@@ -651,6 +665,36 @@ export const translations: Record<Locale, Translations> = {
       "Madhugiri APMC": "ಮಧುಗಿರಿ APMC",
       "Huliyar APMC": "ಹುಳಿಯಾರ್ APMC",
       "Sira APMC": "ಶಿರಾ APMC",
+      "Mysuru APMC": "ಮೈಸೂರು APMC",
+      "Bengaluru APMC": "ಬೆಂಗಳೂರು APMC",
+      "Kolar APMC": "ಕೋಲಾರ APMC",
+      "Davanagere APMC": "ದಾವಣಗೆರೆ APMC",
+      "Davangere APMC": "ದಾವಣಗೆರೆ APMC",
+      "Shivamogga APMC": "ಶಿವಮೊಗ್ಗ APMC",
+      "Belagavi APMC": "ಬೆಳಗಾವಿ APMC",
+      "Hubballi APMC": "ಹುಬ್ಬಳ್ಳಿ APMC",
+      "Kalaburagi APMC": "ಕಲಬುರಗಿ APMC",
+      "Vijayapura APMC": "ವಿಜಯಪುರ APMC",
+      "Ballari APMC": "ಬಳ್ಳಾರಿ APMC",
+      "Bellary APMC": "ಬಳ್ಳಾರಿ APMC",
+      "Raichur APMC": "ರಾಯಚೂರು APMC",
+      "Bagalkote APMC": "ಬಾಗಲಕೋಟೆ APMC",
+      "Bagalkot APMC": "ಬಾಗಲಕೋಟೆ APMC",
+      "Bidar APMC": "ಬೀದರ್ APMC",
+      "Chamarajanagara APMC": "ಚಾಮರಾಜನಗರ APMC",
+      "Chamarajanagar APMC": "ಚಾಮರಾಜನಗರ APMC",
+      "Chikkaballapura APMC": "ಚಿಕ್ಕಬಳ್ಳಾಪುರ APMC",
+      "Chikkaballapur APMC": "ಚಿಕ್ಕಬಳ್ಳಾಪುರ APMC",
+      "Chikkamagaluru APMC": "ಚಿಕ್ಕಮಗಳೂರು APMC",
+      "Chitradurga APMC": "ಚಿತ್ರದುರ್ಗ APMC",
+      "Gadag APMC": "ಗದಗ APMC",
+      "Haveri APMC": "ಹಾವೇರಿ APMC",
+      "Byadgi APMC": "ಬ್ಯಾಡಗಿ APMC",
+      "Koppal APMC": "ಕೊಪ್ಪಳ APMC",
+      "Mangaluru APMC": "ಮಂಗಳೂರು APMC",
+      "Ramanagara APMC": "ರಾಮನಗರ APMC",
+      "Udupi APMC": "ಉಡುಪಿ APMC",
+      "Yadgir APMC": "ಯಾದಗಿರಿ APMC",
     },
     districts: {
       Bagalkot: "ಬಾಗಲಕೋಟೆ",
@@ -823,12 +867,20 @@ export const translations: Record<Locale, Translations> = {
       customDistanceBadge: "Custom",
       listenButton: "Listen",
       stopListeningButton: "Stop",
+      voiceNoKannadaNotice:
+        "No Kannada TTS voice is installed on this browser/device.",
+      voiceNoSpeechSupportNotice:
+        "Voice readout is not supported in this browser.",
+      leftDestinationLabel: "Destination (To)",
+      leftDestinationAutoTag: "Auto-Locked #1",
+      leftDestinationProfitTag: "Highest Net Profit",
       voiceSummaryText: (
-        originTaluk: string,
         marketName: string,
-        netProfitPerQtl: string
+        distanceKm: number,
+        netProfit: string,
+        transportCost: string
       ) =>
-        `From ${originTaluk}, the highest net profit market is ${marketName}, with a net profit of ${netProfitPerQtl} rupees per quintal.`,
+        `The highest net profit market for your crop is ${marketName}. Distance ${distanceKm} kilometers. Net profit ${netProfit} rupees. Transport cost ${transportCost} rupees.`,
     },
     controls: {
       heading: "Crop & Costs",

@@ -50,7 +50,6 @@ import {
   formatArrivalDate,
   formatINR,
   getCropDisplay,
-  getTranslations,
   type CropIconKind,
 } from "@/lib/i18n";
 import {
@@ -363,6 +362,23 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   );
 
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const availableVoicesRef = useRef<SpeechSynthesisVoice[]>([]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      return;
+    }
+    const synth = window.speechSynthesis;
+    const syncVoices = () => {
+      availableVoicesRef.current = synth.getVoices();
+    };
+    syncVoices();
+    synth.addEventListener("voiceschanged", syncVoices);
+    return () => {
+      synth.removeEventListener("voiceschanged", syncVoices);
+    };
+  }, []);
 
   const stopSpeech = useCallback(() => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -378,6 +394,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     }
     const frameId = window.requestAnimationFrame(() => {
       setIsSpeaking(false);
+      setVoiceNotice(null);
     });
     return () => {
       window.cancelAnimationFrame(frameId);
@@ -387,8 +404,38 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     };
   }, [locale, activeDestinationMandi?.market]);
 
-  const handleToggleVoiceReadout = useCallback(() => {
+  const loadSpeechVoices = useCallback(
+    async (synth: SpeechSynthesis): Promise<SpeechSynthesisVoice[]> => {
+      const immediate = synth.getVoices();
+      if (immediate.length > 0) {
+        availableVoicesRef.current = immediate;
+        return immediate;
+      }
+      if (availableVoicesRef.current.length > 0) {
+        return availableVoicesRef.current;
+      }
+
+      return new Promise((resolve) => {
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          synth.removeEventListener("voiceschanged", handleVoicesChanged);
+          const loaded = synth.getVoices();
+          availableVoicesRef.current = loaded;
+          resolve(loaded);
+        };
+        const handleVoicesChanged = () => finish();
+        synth.addEventListener("voiceschanged", handleVoicesChanged);
+        setTimeout(finish, 350);
+      });
+    },
+    []
+  );
+
+  const handleToggleVoiceReadout = useCallback(async () => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setVoiceNotice(t.routing.voiceNoSpeechSupportNotice);
       return;
     }
 
@@ -399,74 +446,69 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
 
     if (!activeDestinationMandi) return;
 
+    setVoiceNotice(null);
     const synth = window.speechSynthesis;
     synth.cancel();
 
-    const roundedNetPerQtl = String(
-      Math.round(activeDestinationMandi.netPerQtl)
+    const voices = await loadSpeechVoices(synth);
+    const roundedNetProfit = String(Math.round(activeDestinationMandi.totalNet));
+    const roundedTransportCost = String(
+      Math.round(activeDestinationMandi.transportTotal)
     );
 
-    const speakFallbackEnglish = () => {
-      const enT = getTranslations("en");
-      const originEn = origin.labelEn.split(",")[0]?.trim() || origin.labelEn;
-      const marketEn =
-        enT.markets[activeDestinationMandi.market] ??
-        activeDestinationMandi.market;
-      const fallbackUtterance = new SpeechSynthesisUtterance(
-        enT.routing.voiceSummaryText(originEn, marketEn, roundedNetPerQtl)
-      );
-      fallbackUtterance.lang = "en-IN";
-      fallbackUtterance.rate = 0.96;
-      const voices = synth.getVoices();
-      const enVoice =
-        voices.find((v) => v.lang.toLowerCase().startsWith("en-in")) ??
-        voices.find((v) => v.lang.toLowerCase().startsWith("en"));
-      if (enVoice) {
-        fallbackUtterance.voice = enVoice;
-      }
-      fallbackUtterance.onend = () => setIsSpeaking(false);
-      fallbackUtterance.onerror = () => setIsSpeaking(false);
-      setIsSpeaking(true);
-      synth.speak(fallbackUtterance);
-    };
-
-    const voices = synth.getVoices();
     if (locale === "kn") {
-      const knVoice = voices.find((v) =>
-        v.lang.toLowerCase().startsWith("kn")
+      const knVoice = voices.find(
+        (v) =>
+          v.lang.toLowerCase().startsWith("kn") ||
+          v.name.toLowerCase().includes("kannada")
       );
-      if (voices.length > 0 && !knVoice) {
-        speakFallbackEnglish();
+
+      if (!knVoice) {
+        setIsSpeaking(false);
+        setVoiceNotice(t.routing.voiceNoKannadaNotice);
         return;
       }
 
-      const originKn = origin.labelKn.split(",")[0]?.trim() || origin.labelKn;
-      const marketKn =
+      const rawKnMarket =
         t.markets[activeDestinationMandi.market] ??
-        activeDestinationMandi.market;
+        (t.districts[activeDestinationMandi.district]
+          ? `${t.districts[activeDestinationMandi.district]} ಎಪಿಎಂಸಿ`
+          : activeDestinationMandi.market);
+      const spokenMarketKn = rawKnMarket.replace(/\bAPMC\b/gi, "ಎಪಿಎಂಸಿ");
+
       const utterance = new SpeechSynthesisUtterance(
-        t.routing.voiceSummaryText(originKn, marketKn, roundedNetPerQtl)
+        t.routing.voiceSummaryText(
+          spokenMarketKn,
+          activeDestinationMandi.distanceKm,
+          roundedNetProfit,
+          roundedTransportCost
+        )
       );
+      utterance.voice = knVoice;
       utterance.lang = "kn-IN";
-      utterance.rate = 0.96;
-      if (knVoice) {
-        utterance.voice = knVoice;
-      }
+      utterance.rate = 0.9;
       utterance.onend = () => setIsSpeaking(false);
-      utterance.onerror = () => speakFallbackEnglish();
+      utterance.onerror = () => {
+        setIsSpeaking(false);
+        setVoiceNotice(t.routing.voiceNoKannadaNotice);
+      };
       setIsSpeaking(true);
       synth.speak(utterance);
       return;
     }
 
-    const originEn = origin.labelEn.split(",")[0]?.trim() || origin.labelEn;
     const marketEn =
       t.markets[activeDestinationMandi.market] ?? activeDestinationMandi.market;
     const utterance = new SpeechSynthesisUtterance(
-      t.routing.voiceSummaryText(originEn, marketEn, roundedNetPerQtl)
+      t.routing.voiceSummaryText(
+        marketEn,
+        activeDestinationMandi.distanceKm,
+        roundedNetProfit,
+        roundedTransportCost
+      )
     );
     utterance.lang = "en-IN";
-    utterance.rate = 0.96;
+    utterance.rate = 0.9;
     const enVoice =
       voices.find((v) => v.lang.toLowerCase().startsWith("en-in")) ??
       voices.find((v) => v.lang.toLowerCase().startsWith("en"));
@@ -480,9 +522,8 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   }, [
     activeDestinationMandi,
     isSpeaking,
+    loadSpeechVoices,
     locale,
-    origin.labelEn,
-    origin.labelKn,
     stopSpeech,
     t,
   ]);
@@ -1124,6 +1165,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
               setSaveStatus("idle");
             }}
             isSpeaking={isSpeaking}
+            voiceNotice={voiceNotice}
             onToggleSpeak={handleToggleVoiceReadout}
             todayIso={todayIso}
           />
