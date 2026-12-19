@@ -100,15 +100,8 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
 
     const initSession = async () => {
       try {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        let currentUser = session?.user ?? null;
-
-        if (!currentUser) {
-          const { data } = await supabase.auth.getUser();
-          currentUser = data.user ?? null;
-        }
+        const { data, error } = await supabase.auth.getUser();
+        const currentUser = error ? null : (data.user ?? null);
 
         if (!active) return;
         setUser(currentUser);

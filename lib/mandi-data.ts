@@ -275,10 +275,13 @@ export function getDatasetCoverageCounts(rows: MandiPriceRow[]): {
  */
 export async function fetchDistinctCommoditiesFromSupabase(): Promise<{
   commodities: string[];
+  districts: string[];
   maxArrivalDate: string | null;
   districtCount: number;
   marketCount: number;
   distances: Record<string, number>;
+  marketDistricts: Record<string, string>;
+  marketCoords: Record<string, { lat: number; lon: number }>;
 } | null> {
   const supabase = getSupabaseClient();
   if (!supabase) return null;
@@ -287,6 +290,7 @@ export async function fetchDistinctCommoditiesFromSupabase(): Promise<{
     const commoditySet = new Set<string>();
     const districtSet = new Set<string>();
     const marketSet = new Set<string>();
+    const marketDistricts: Record<string, string> = {};
     let maxDate = "";
     let offset = 0;
 
@@ -294,6 +298,7 @@ export async function fetchDistinctCommoditiesFromSupabase(): Promise<{
       const { data, error } = await supabase
         .from("mandi_prices")
         .select("commodity, arrival_date, district, market")
+        .order("id", { ascending: true })
         .range(offset, offset + SUPABASE_PAGE_SIZE - 1);
 
       if (error || !data) {
@@ -315,7 +320,12 @@ export async function fetchDistinctCommoditiesFromSupabase(): Promise<{
 
         if (commodity) commoditySet.add(commodity);
         if (district) districtSet.add(district);
-        if (market) marketSet.add(market);
+        if (market) {
+          marketSet.add(market);
+          if (district && !marketDistricts[market]) {
+            marketDistricts[market] = district;
+          }
+        }
         if (arrivalDate > maxDate) maxDate = arrivalDate;
       }
 
@@ -328,30 +338,46 @@ export async function fetchDistinctCommoditiesFromSupabase(): Promise<{
     const commodities = Array.from(commoditySet).sort((a, b) =>
       a.localeCompare(b)
     );
+    const districts = Array.from(districtSet).sort((a, b) =>
+      a.localeCompare(b)
+    );
     if (commodities.length === 0) return null;
 
-    // Fetch dynamic market distances if `mandi_distances` table exists
+    // Fetch dynamic market distances + cached coordinates from `mandi_distances`
     const distances: Record<string, number> = { ...MARKET_DISTANCES_KM };
+    const marketCoords: Record<string, { lat: number; lon: number }> = {};
     const { data: distData } = await supabase
       .from("mandi_distances")
-      .select("market, distance_km");
+      .select("*");
 
     if (distData) {
       for (const item of distData as Record<string, unknown>[]) {
         const mkt = String(item.market ?? "").trim();
+        const dist = String(item.district ?? "").trim();
         const km = Number.parseFloat(String(item.distance_km ?? ""));
+        const lat = Number.parseFloat(String(item.latitude ?? ""));
+        const lon = Number.parseFloat(String(item.longitude ?? ""));
         if (mkt && !Number.isNaN(km)) {
           distances[mkt] = km;
+        }
+        if (mkt && dist && !marketDistricts[mkt]) {
+          marketDistricts[mkt] = dist;
+        }
+        if (mkt && Number.isFinite(lat) && Number.isFinite(lon)) {
+          marketCoords[mkt] = { lat, lon };
         }
       }
     }
 
     return {
       commodities,
+      districts,
       maxArrivalDate: maxDate || null,
       districtCount: districtSet.size,
       marketCount: marketSet.size,
       distances,
+      marketDistricts,
+      marketCoords,
     };
   } catch {
     return null;
@@ -377,6 +403,8 @@ export async function fetchCropRowsFromSupabase(
         .from("mandi_prices")
         .select("*")
         .eq("commodity", commodity)
+        .order("arrival_date", { ascending: false })
+        .order("id", { ascending: true })
         .range(offset, offset + SUPABASE_PAGE_SIZE - 1);
 
       if (error || !data) {

@@ -97,7 +97,7 @@ export function LegalPageShell({
           <div className="mt-6 space-y-5">{children}</div>
 
           <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-stone-200/80 pt-5 text-xs font-semibold text-stone-600">
-            <span>ಕಿಸಾನ್‌ಭಾವ್ • KisanBhav (Mandya • Hassan • Tumakuru)</span>
+            <span>ಕಿಸಾನ್‌ಭಾವ್ • KisanBhav (All Karnataka APMC)</span>
             <Link
               href="/login"
               className="font-bold text-amber-700 underline-offset-4 hover:underline"

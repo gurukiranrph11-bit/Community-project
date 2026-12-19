@@ -1,15 +1,19 @@
 /**
- * Automated Daily 8:00 AM IST Email (Resend) & SMS (Twilio) Alerts for KisanBhav.
+ * Automated Daily 8:00 AM IST Morning Mandi Email Alerts for KisanBhav.
  *
- * Uses Node.js built-in fetch with zero external package dependencies:
- * - Queries `public.farmer_profiles` where `daily_alerts_enabled = true`
- * - Matches latest today's prices (or freshest recent arrival) in `public.mandi_prices`
- * - Formats bilingual Kannada + English morning APMC summaries
- * - Dispatches Twilio SMS and/or Resend Email safely per farmer
+ * Uses Node.js built-in fetch (zero external package dependencies):
+ * - Fetches all authenticated Google/Email users with a valid email via
+ *   Supabase Auth Admin API (`/auth/v1/admin/users`) merged with
+ *   `public.farmer_profiles` preferences (respecting `daily_alerts_enabled = false`)
+ * - Computes top net-profit Karnataka APMC and modal price from `public.mandi_prices`
+ * - Dispatches a mobile-friendly bilingual Kannada + English summary via Resend
+ * - Links back to https://kishanbhav.vercel.app and always exits with code 0
  */
 
 import fs from "node:fs";
 import path from "node:path";
+
+const DASHBOARD_URL = "https://kishanbhav.vercel.app";
 
 const CROP_KANNADA_NAMES = {
   Banana: "ಬಾಳೆಹಣ್ಣು",
@@ -28,6 +32,24 @@ const CROP_KANNADA_NAMES = {
   "Tamarind Fruit": "ಹುಣಸೆಹಣ್ಣು",
   Tomato: "ಟೊಮ್ಯಾಟೊ",
   Wheat: "ಗೋಧಿ",
+};
+
+const DISTRICT_COORDINATES = {
+  Mandya: [12.5218, 76.8951],
+  Hassan: [13.0033, 76.1004],
+  Tumakuru: [13.3379, 77.1173],
+  Mysuru: [12.2958, 76.6394],
+  Ramanagara: [12.7209, 77.2799],
+  "Bengaluru Rural": [13.2957, 77.5378],
+  "Bengaluru Urban": [13.0258, 77.5489],
+  Kolar: [13.1367, 78.1292],
+  Chikkaballapura: [13.4355, 77.7315],
+  Chamarajanagara: [11.9261, 76.9437],
+  Kodagu: [12.4244, 75.7382],
+  Chikkamagaluru: [13.3161, 75.772],
+  Chitradurga: [14.2251, 76.398],
+  Davanagere: [14.4644, 75.9218],
+  Shivamogga: [13.9299, 75.5681],
 };
 
 function loadLocalEnv() {
@@ -76,15 +98,16 @@ function formatINR(amount) {
   return `₹${Math.round(amount).toLocaleString("en-IN")}`;
 }
 
-function normalizePhoneE164(rawPhone) {
-  if (!rawPhone) return null;
-  const trimmed = String(rawPhone).trim();
-  if (!trimmed) return null;
-  if (trimmed.startsWith("+")) return trimmed;
-  const digits = trimmed.replace(/\D/g, "");
-  if (digits.length === 10) return `+91${digits}`;
-  if (digits.length === 12 && digits.startsWith("91")) return `+${digits}`;
-  return `+${digits}`;
+function haversineRoadKm(lat1, lon1, lat2, lon2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const r = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  const straight = 2 * r * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return straight < 0.4 ? 0 : Math.max(1, Math.round(straight * 1.25));
 }
 
 async function supabaseGetJson(supabaseUrl, serviceKey, pathWithQuery) {
@@ -103,19 +126,47 @@ async function supabaseGetJson(supabaseUrl, serviceKey, pathWithQuery) {
   return response.json();
 }
 
-async function fetchAuthUserFallback(supabaseUrl, serviceKey, userId) {
-  try {
-    const user = await supabaseGetJson(
+async function fetchAllAuthUsers(supabaseUrl, serviceKey) {
+  const users = [];
+  let page = 1;
+  const perPage = 1000;
+
+  while (true) {
+    const payload = await supabaseGetJson(
       supabaseUrl,
       serviceKey,
-      `/auth/v1/admin/users/${encodeURIComponent(userId)}`
+      `/auth/v1/admin/users?page=${page}&per_page=${perPage}`
     );
-    return {
-      email: user?.email || null,
-      phone: user?.phone || null,
-    };
-  } catch {
-    return { email: null, phone: null };
+    const batch = Array.isArray(payload?.users) ? payload.users : [];
+    if (batch.length === 0) break;
+    users.push(...batch);
+    if (batch.length < perPage) break;
+    page += 1;
+  }
+
+  return users;
+}
+
+async function fetchFarmerProfilesMap(supabaseUrl, serviceKey) {
+  try {
+    const rows = await supabaseGetJson(
+      supabaseUrl,
+      serviceKey,
+      "/rest/v1/farmer_profiles?select=id,email,full_name,preferred_district,preferred_commodities,daily_alerts_enabled,preferred_language"
+    );
+    const map = new Map();
+    if (Array.isArray(rows)) {
+      for (const row of rows) {
+        if (row?.id) map.set(row.id, row);
+      }
+    }
+    return map;
+  } catch (err) {
+    console.warn(
+      "Could not query farmer_profiles (continuing with auth.users):",
+      err instanceof Error ? err.message : err
+    );
+    return new Map();
   }
 }
 
@@ -150,15 +201,21 @@ async function fetchRecentMandiPrices(supabaseUrl, serviceKey, todayIso) {
   return { allRows, latestDate };
 }
 
-function pickTopRatesForFarmer(farmer, allRows, todayIso) {
-  const preferredDistrict = (farmer.preferred_district || "").trim().toLowerCase();
+function pickTopNetProfitMandis(recipient, allRows, todayIso) {
+  const originDistrict = recipient.preferred_district || "Mandya";
+  const [originLat, originLon] =
+    DISTRICT_COORDINATES[originDistrict] || DISTRICT_COORDINATES.Mandya;
+
   const commodities =
-    Array.isArray(farmer.preferred_commodities) &&
-    farmer.preferred_commodities.length > 0
-      ? farmer.preferred_commodities
+    Array.isArray(recipient.preferred_commodities) &&
+    recipient.preferred_commodities.length > 0
+      ? recipient.preferred_commodities
       : ["Rice", "Tomato", "Copra"];
 
   const highlights = [];
+  const defaultQty = 10;
+  const defaultRatePerKm = 15;
+  const defaultHamaliPerQtl = 25;
 
   for (const commodity of commodities) {
     const cropRows = allRows.filter(
@@ -166,163 +223,149 @@ function pickTopRatesForFarmer(farmer, allRows, todayIso) {
     );
     if (cropRows.length === 0) continue;
 
-    const districtRows = preferredDistrict
-      ? cropRows.filter(
-          (r) =>
-            String(r.district || "").trim().toLowerCase() === preferredDistrict
-        )
-      : cropRows;
-
-    const pool = districtRows.length > 0 ? districtRows : cropRows;
-
-    // Prefer today's IST prices first, otherwise take the freshest arrival_date available
-    const todayPool = pool.filter(
+    const todayPool = cropRows.filter(
       (r) => String(r.arrival_date || "").slice(0, 10) === todayIso
     );
-    const activePool = todayPool.length > 0 ? todayPool : pool;
+    const activePool = todayPool.length > 0 ? todayPool : cropRows;
 
     let bestRow = null;
     for (const row of activePool) {
       const dateStr = String(row.arrival_date || "").slice(0, 10);
       const modal = Number(row.modal_price || 0);
-      if (!bestRow) {
-        bestRow = { ...row, arrival_date: dateStr, modal_price: modal };
-        continue;
-      }
+      const [mktLat, mktLon] =
+        DISTRICT_COORDINATES[row.district] || DISTRICT_COORDINATES.Mandya;
+      const distKm =
+        String(row.district || "").toLowerCase() === originDistrict.toLowerCase()
+          ? 15
+          : haversineRoadKm(originLat, originLon, mktLat, mktLon);
+      const gross = modal * defaultQty;
+      const deductions = distKm * defaultRatePerKm + defaultQty * defaultHamaliPerQtl;
+      const netPerQtl = Math.round((gross - deductions) / defaultQty);
+
       if (
-        dateStr > bestRow.arrival_date ||
-        (dateStr === bestRow.arrival_date && modal > bestRow.modal_price)
+        !bestRow ||
+        netPerQtl > bestRow.netPerQtl ||
+        (netPerQtl === bestRow.netPerQtl && dateStr > bestRow.arrivalDate)
       ) {
-        bestRow = { ...row, arrival_date: dateStr, modal_price: modal };
+        bestRow = {
+          commodity,
+          commodityKn: CROP_KANNADA_NAMES[commodity] || commodity,
+          market: row.market,
+          district: row.district,
+          modalPrice: modal,
+          netPerQtl,
+          arrivalDate: dateStr,
+        };
       }
     }
 
     if (bestRow) {
-      highlights.push({
-        commodity,
-        commodityKn: CROP_KANNADA_NAMES[commodity] || commodity,
-        market: bestRow.market,
-        district: bestRow.district,
-        modalPrice: bestRow.modal_price,
-        arrivalDate: bestRow.arrival_date,
-        matchedHomeDistrict: districtRows.length > 0,
-      });
+      highlights.push(bestRow);
     }
   }
 
+  highlights.sort((a, b) => b.netPerQtl - a.netPerQtl);
   return highlights;
 }
 
-function buildBilingualAlertMessages(farmer, highlights, fallbackDate) {
-  const districtLabel = farmer.preferred_district || "Karnataka";
-  const nameGreetingEn = farmer.full_name ? `Namaskara ${farmer.full_name},` : "Namaskara Farmer,";
-  const nameGreetingKn = farmer.full_name ? `ನಮಸ್ಕಾರ ${farmer.full_name},` : "ನಮಸ್ಕಾರ ರೈತ ಬಾಂಧವರೇ,";
-  const refDate = highlights[0]?.arrivalDate || fallbackDate;
+function buildMorningEmail(recipient, highlights, fallbackDate) {
+  const districtLabel = recipient.preferred_district || "Karnataka";
+  const nameGreetingEn = recipient.full_name
+    ? `Namaskara ${recipient.full_name},`
+    : "Namaskara Farmer,";
+  const nameGreetingKn = recipient.full_name
+    ? `ನಮಸ್ಕಾರ ${recipient.full_name},`
+    : "ನಮಸ್ಕಾರ ರೈತ ಬಾಂಧವರೇ,";
+  const topHighlight = highlights[0];
+  const refDate = topHighlight?.arrivalDate || fallbackDate;
 
-  const smsLines = [
-    `ಕಿಸಾನ್‌ಭಾವ್ / KisanBhav (${districtLabel} • ${refDate})`,
-    ...highlights.slice(0, 4).map(
-      (h) =>
-        `• ${h.commodityKn} (${h.commodity}): ${h.market} ${formatINR(h.modalPrice)}/Qtl`
-    ),
-    "Compare net profit: KisanBhav",
-  ];
-  const smsBody = smsLines.join("\n");
-
-  const subject = `KisanBhav ${refDate}: Top APMC Rates (${districtLabel}) • ಬೆಳಗಿನ ಮಂಡಿ ದರ`;
+  const subject = `KisanBhav ${refDate}: Top Net-Profit Mandi (${topHighlight.market}) • ಬೆಳಗಿನ ಮಂಡಿ ದರ`;
 
   const textLines = [
     nameGreetingKn,
     nameGreetingEn,
     "",
-    `ಬೆಳಗಿನ ಎಪಿಎಂಸಿ ಮಾರುಕಟ್ಟೆ ದರ (${districtLabel} • ${refDate}):`,
-    `Morning APMC Top Prices (${districtLabel} • ${refDate}):`,
+    `ಬೆಳಗಿನ ಪ್ರಮುಖ ಮಂಡಿ ನಿವ್ವಳ ಲಾಭ ಸಾರಾಂಶ (${districtLabel} • ${refDate}):`,
+    `Morning Top Net-Profit Mandi Summary (${districtLabel} • ${refDate}):`,
     "",
     ...highlights.map(
       (h) =>
-        `- ${h.commodityKn} (${h.commodity}): ${h.market} (${h.district}) — ${formatINR(
+        `- ${h.commodityKn} (${h.commodity}): ${h.market} (${h.district}) — Modal ${formatINR(
           h.modalPrice
-        )}/Qtl [${h.arrivalDate}]`
+        )}/Qtl | Est. Net ${formatINR(h.netPerQtl)}/Qtl [${h.arrivalDate}]`
     ),
     "",
-    "ಸಾಗಣೆ ಮತ್ತು ಹಮಾಲಿ ವೆಚ್ಚ ಕಳೆದು ನಿವ್ವಳ ಲಾಭ ನೋಡಲು ಕಿಸಾನ್‌ಭಾವ್ ತೆರೆಯಿರಿ.",
-    "Open KisanBhav to calculate net take-home profit after transport & hamali.",
+    `Open KisanBhav Dashboard: ${DASHBOARD_URL}`,
   ];
-  const textBody = textLines.join("\n");
 
   const rowsHtml = highlights
     .map(
-      (h) => `
-      <tr>
-        <td style="padding:10px 12px;border-bottom:1px solid #e7e5e4;font-weight:700;color:#111827;">
-          ${h.commodityKn} <span style="font-weight:500;color:#57534e;">(${h.commodity})</span>
+      (h, idx) => `
+      <tr style="${idx === 0 ? "background:#FFFBEB;" : ""}">
+        <td style="padding:12px 10px;border-bottom:1px solid #e7e5e4;font-weight:700;color:#111827;">
+          ${idx === 0 ? "🏆 " : ""}${h.commodityKn}
+          <div style="font-size:12px;font-weight:500;color:#57534e;">${h.commodity}</div>
         </td>
-        <td style="padding:10px 12px;border-bottom:1px solid #e7e5e4;color:#1f2937;">
-          ${h.market} <span style="font-size:12px;color:#78716c;">(${h.district})</span>
+        <td style="padding:12px 10px;border-bottom:1px solid #e7e5e4;color:#1f2937;">
+          <div style="font-weight:700;">${h.market}</div>
+          <div style="font-size:12px;color:#78716c;">${h.district} • ${h.arrivalDate}</div>
         </td>
-        <td style="padding:10px 12px;border-bottom:1px solid #e7e5e4;font-weight:800;color:#0d9488;text-align:right;">
-          ${formatINR(h.modalPrice)}/Qtl
+        <td style="padding:12px 10px;border-bottom:1px solid #e7e5e4;text-align:right;white-space:nowrap;">
+          <div style="font-weight:800;color:#0d9488;">${formatINR(h.modalPrice)}/Qtl</div>
+          <div style="font-size:11px;font-weight:700;color:#b45309;">Net ~${formatINR(h.netPerQtl)}/Qtl</div>
         </td>
       </tr>`
     )
     .join("");
 
-  const htmlBody = `
-  <div style="font-family:Arial,sans-serif;background:#F7F2EA;padding:24px;color:#111827;">
+  const html = `
+  <div style="font-family:Arial,sans-serif;background:#F7F2EA;padding:16px;color:#111827;">
     <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:18px;border:1px solid #e7e5e4;overflow:hidden;">
-      <div style="background:linear-gradient(90deg,#f59e0b,#fb923c);padding:18px 22px;color:#111827;">
-        <h2 style="margin:0;font-size:20px;font-weight:800;">ಕಿಸಾನ್‌ಭಾವ್ • KisanBhav Morning Mandi Alert</h2>
-        <p style="margin:4px 0 0;font-size:13px;font-weight:600;">${districtLabel} • ${refDate}</p>
+      <div style="background:linear-gradient(90deg,#f59e0b,#fb923c);padding:18px 20px;color:#111827;">
+        <h2 style="margin:0;font-size:19px;font-weight:800;">ಕಿಸಾನ್‌ಭಾವ್ • KisanBhav Morning Mandi Summary</h2>
+        <p style="margin:4px 0 0;font-size:13px;font-weight:600;">${districtLabel} Origin • ${refDate}</p>
       </div>
-      <div style="padding:20px 22px;">
-        <p style="margin:0 0 6px;font-size:14px;font-weight:700;">${nameGreetingKn}</p>
-        <p style="margin:0 0 16px;font-size:13px;color:#57534e;">${nameGreetingEn}</p>
-        <table style="width:100%;border-collapse:collapse;font-size:14px;">
+      <div style="padding:18px 20px;">
+        <p style="margin:0 0 4px;font-size:14px;font-weight:700;">${nameGreetingKn}</p>
+        <p style="margin:0 0 14px;font-size:13px;color:#57534e;">${nameGreetingEn}</p>
+
+        <div style="margin:0 0 16px;padding:12px 14px;border-radius:12px;border:1px solid #fcd34d;background:#FFFDF7;">
+          <div style="font-size:11px;font-weight:700;color:#b45309;text-transform:uppercase;">
+            Top Karnataka Mandi Today • ಇಂದಿನ ಅತ್ಯುತ್ತಮ ಮಂಡಿ
+          </div>
+          <div style="margin-top:4px;font-size:16px;font-weight:800;color:#111827;">
+            ${topHighlight.market} (${topHighlight.commodityKn} / ${topHighlight.commodity})
+          </div>
+          <div style="margin-top:2px;font-size:13px;font-weight:700;color:#0d9488;">
+            Modal: ${formatINR(topHighlight.modalPrice)}/Qtl • Est. Net Profit: ${formatINR(topHighlight.netPerQtl)}/Qtl
+          </div>
+        </div>
+
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">
           <thead>
             <tr style="background:#FAF7F0;text-align:left;">
-              <th style="padding:10px 12px;border-bottom:2px solid #f59e0b;">Crop • ಬೆಳೆ</th>
-              <th style="padding:10px 12px;border-bottom:2px solid #f59e0b;">Top APMC • ಮಂಡಿ</th>
-              <th style="padding:10px 12px;border-bottom:2px solid #f59e0b;text-align:right;">Modal • ದರ</th>
+              <th style="padding:10px;border-bottom:2px solid #f59e0b;">Crop • ಬೆಳೆ</th>
+              <th style="padding:10px;border-bottom:2px solid #f59e0b;">Top APMC • ಮಂಡಿ</th>
+              <th style="padding:10px;border-bottom:2px solid #f59e0b;text-align:right;">Price • ದರ</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
         </table>
-        <p style="margin:18px 0 0;font-size:12px;color:#57534e;">
-          ಸಾಗಣೆ ಮತ್ತು ಹಮಾಲಿ ವೆಚ್ಚ ಕಳೆದು ನಿವ್ವಳ ಲಾಭ ನೋಡಲು ಕಿಸಾನ್‌ಭಾವ್ ಬಳಸಿ.<br/>
-          Open KisanBhav to compare net take-home profit after road distance &amp; hamali deductions.
+
+        <div style="margin:22px 0 10px;text-align:center;">
+          <a href="${DASHBOARD_URL}" style="display:inline-block;background:#f59e0b;color:#111827;text-decoration:none;font-weight:800;font-size:14px;padding:12px 22px;border-radius:999px;">
+            Open KisanBhav Dashboard • ಮಂಡಿ ದರ ಹೋಲಿಸಿ →
+          </a>
+        </div>
+
+        <p style="margin:14px 0 0;font-size:11px;color:#78716c;text-align:center;">
+          ${DASHBOARD_URL}
         </p>
       </div>
     </div>
   </div>`;
 
-  return { subject, smsBody, textBody, htmlBody };
-}
-
-async function sendTwilioSms({ accountSid, authToken, fromNumber, toNumber, body }) {
-  const endpoint = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(
-    accountSid
-  )}/Messages.json`;
-  const basicAuth = Buffer.from(`${accountSid}:${authToken}`).toString("base64");
-  const form = new URLSearchParams({
-    To: toNumber,
-    From: fromNumber,
-    Body: body,
-  });
-
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      Authorization: `Basic ${basicAuth}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: form.toString(),
-  });
-
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`Twilio API error (${response.status}): ${errText}`);
-  }
-  return response.json();
+  return { subject, text: textLines.join("\n"), html };
 }
 
 async function sendResendEmail({ apiKey, fromEmail, toEmail, subject, text, html }) {
@@ -357,41 +400,83 @@ async function main() {
     ""
   ).trim();
   const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
-
-  if (!supabaseUrl || !serviceRoleKey) {
-    console.error(
-      "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY. Exiting daily alerts."
-    );
-    process.exit(1);
-  }
-
-  const twilioSid = (process.env.TWILIO_ACCOUNT_SID || "").trim();
-  const twilioToken = (process.env.TWILIO_AUTH_TOKEN || "").trim();
-  const twilioFrom = (process.env.TWILIO_FROM_NUMBER || "").trim();
-  const twilioEnabled = Boolean(twilioSid && twilioToken && twilioFrom);
-
   const resendApiKey = (process.env.RESEND_API_KEY || "").trim();
   const resendFrom =
     (process.env.RESEND_FROM_EMAIL || "").trim() ||
     "KisanBhav <onboarding@resend.dev>";
-  const resendEnabled = Boolean(resendApiKey);
 
-  if (!twilioEnabled && !resendEnabled) {
-    console.log(
-      "Neither Twilio nor Resend credentials are configured. Skipping alert dispatch."
+  if (!supabaseUrl || !serviceRoleKey) {
+    console.warn(
+      "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY. Skipping daily email alerts."
+    );
+    return;
+  }
+
+  if (!resendApiKey) {
+    console.warn(
+      "RESEND_API_KEY is not configured. Skipping daily email alerts."
     );
     return;
   }
 
   const todayIso = getTodayIsoIST();
-  const farmers = await supabaseGetJson(
-    supabaseUrl,
-    serviceRoleKey,
-    "/rest/v1/farmer_profiles?daily_alerts_enabled=eq.true&select=id,phone,email,full_name,preferred_district,preferred_commodities,preferred_language"
-  );
 
-  if (!Array.isArray(farmers) || farmers.length === 0) {
-    console.log("No farmers opted in for daily alerts (daily_alerts_enabled=true).");
+  const [authUsers, profilesMap] = await Promise.all([
+    fetchAllAuthUsers(supabaseUrl, serviceRoleKey),
+    fetchFarmerProfilesMap(supabaseUrl, serviceRoleKey),
+  ]);
+
+  const recipientsMap = new Map();
+
+  for (const authUser of authUsers) {
+    const profile = profilesMap.get(authUser.id);
+    if (profile && profile.daily_alerts_enabled === false) {
+      continue;
+    }
+
+    const email = (profile?.email || authUser.email || "").trim();
+    if (!email) continue;
+
+    const normalizedEmailKey = email.toLowerCase();
+    if (recipientsMap.has(normalizedEmailKey)) continue;
+
+    recipientsMap.set(normalizedEmailKey, {
+      id: authUser.id,
+      email,
+      full_name:
+        profile?.full_name ||
+        authUser.user_metadata?.full_name ||
+        authUser.user_metadata?.name ||
+        null,
+      preferred_district:
+        profile?.preferred_district ||
+        authUser.user_metadata?.district ||
+        "Mandya",
+      preferred_commodities: profile?.preferred_commodities || [],
+      preferred_language: profile?.preferred_language || "kn",
+    });
+  }
+
+  for (const [id, profile] of profilesMap.entries()) {
+    if (profile.daily_alerts_enabled === false) continue;
+    const email = (profile.email || "").trim();
+    if (!email) continue;
+    const normalizedEmailKey = email.toLowerCase();
+    if (recipientsMap.has(normalizedEmailKey)) continue;
+
+    recipientsMap.set(normalizedEmailKey, {
+      id,
+      email,
+      full_name: profile.full_name || null,
+      preferred_district: profile.preferred_district || "Mandya",
+      preferred_commodities: profile.preferred_commodities || [],
+      preferred_language: profile.preferred_language || "kn",
+    });
+  }
+
+  const recipients = Array.from(recipientsMap.values());
+  if (recipients.length === 0) {
+    console.log("No authenticated email subscribers found. Exiting cleanly.");
     return;
   }
 
@@ -406,92 +491,53 @@ async function main() {
     return;
   }
 
-  let smsSent = 0;
-  let smsFailed = 0;
   let emailsSent = 0;
   let emailsFailed = 0;
 
-  for (const farmer of farmers) {
+  for (const recipient of recipients) {
     try {
-      let phone = farmer.phone;
-      let email = farmer.email;
-
-      if (!phone || !email) {
-        const authFallback = await fetchAuthUserFallback(
-          supabaseUrl,
-          serviceRoleKey,
-          farmer.id
-        );
-        phone = phone || authFallback.phone;
-        email = email || authFallback.email;
-      }
-
-      const highlights = pickTopRatesForFarmer(farmer, allRows, todayIso);
+      const highlights = pickTopNetProfitMandis(recipient, allRows, todayIso);
       if (highlights.length === 0) {
         console.log(
-          `Skipping farmer ${farmer.id}: no matching mandi prices for selected crops.`
+          `Skipping ${recipient.email}: no matching mandi prices for tracked crops.`
         );
         continue;
       }
 
-      const { subject, smsBody, textBody, htmlBody } =
-        buildBilingualAlertMessages(farmer, highlights, latestDate);
+      const { subject, text, html } = buildMorningEmail(
+        recipient,
+        highlights,
+        latestDate
+      );
 
-      const normalizedPhone = normalizePhoneE164(phone);
-      if (normalizedPhone && twilioEnabled) {
-        try {
-          await sendTwilioSms({
-            accountSid: twilioSid,
-            authToken: twilioToken,
-            fromNumber: twilioFrom,
-            toNumber: normalizedPhone,
-            body: smsBody,
-          });
-          smsSent += 1;
-        } catch (smsErr) {
-          smsFailed += 1;
-          console.error(
-            `SMS failed for farmer ${farmer.id}:`,
-            smsErr instanceof Error ? smsErr.message : smsErr
-          );
-        }
-      }
-
-      const trimmedEmail = typeof email === "string" ? email.trim() : "";
-      if (trimmedEmail && resendEnabled) {
-        try {
-          await sendResendEmail({
-            apiKey: resendApiKey,
-            fromEmail: resendFrom,
-            toEmail: trimmedEmail,
-            subject,
-            text: textBody,
-            html: htmlBody,
-          });
-          emailsSent += 1;
-        } catch (emailErr) {
-          emailsFailed += 1;
-          console.error(
-            `Email failed for farmer ${farmer.id}:`,
-            emailErr instanceof Error ? emailErr.message : emailErr
-          );
-        }
-      }
-    } catch (farmerErr) {
+      await sendResendEmail({
+        apiKey: resendApiKey,
+        fromEmail: resendFrom,
+        toEmail: recipient.email,
+        subject,
+        text,
+        html,
+      });
+      emailsSent += 1;
+    } catch (err) {
+      emailsFailed += 1;
       console.error(
-        `Unexpected error processing farmer ${farmer.id}:`,
-        farmerErr instanceof Error ? farmerErr.message : farmerErr
+        `Email failed for ${recipient.email}:`,
+        err instanceof Error ? err.message : err
       );
     }
   }
 
-  console.log("=== KisanBhav Daily 8:00 AM IST Alert Dispatch Summary ===");
-  console.log(`Opted-in farmers : ${farmers.length}`);
-  console.log(`SMS sent/failed  : ${smsSent} / ${smsFailed}`);
-  console.log(`Email sent/failed: ${emailsSent} / ${emailsFailed}`);
+  console.log("=== KisanBhav Daily 8:00 AM IST Email Dispatch Summary ===");
+  console.log(`Eligible Google/Auth email users : ${recipients.length}`);
+  console.log(`Emails sent / failed             : ${emailsSent} / ${emailsFailed}`);
 }
 
-main().catch((err) => {
-  console.error("Fatal daily alert error:", err);
-  process.exit(1);
-});
+main()
+  .then(() => {
+    process.exit(0);
+  })
+  .catch((err) => {
+    console.error("Daily email alert warning:", err instanceof Error ? err.message : err);
+    process.exit(0);
+  });

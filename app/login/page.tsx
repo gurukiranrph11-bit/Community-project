@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ClipboardEvent,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,32 +9,17 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowUpRight,
-  CheckCircle2,
-  Eye,
-  EyeOff,
   Loader2,
-  Lock,
-  Mail,
-  MapPin,
-  Phone,
-  RotateCcw,
+  ShieldCheck,
   Sparkles,
   TrendingUp,
   Truck,
-  User,
 } from "lucide-react";
 import { GlassShatterButton } from "@/components/GlassShatterButton";
 import { useLanguage } from "@/components/LanguageProvider";
-import {
-  fetchFarmerProfile,
-  maskIndianPhone,
-} from "@/lib/farmer-profile";
 import { formatINR } from "@/lib/i18n";
 import { getSupabaseClient } from "@/lib/supabase";
 
-type AuthMethod = "phone" | "email";
-type AuthMode = "signin" | "signup";
-type OtpStep = "enter-phone" | "verify-otp";
 type CropPresetId = "tomato" | "onion" | "ragi";
 
 interface CropRealityPreset {
@@ -197,51 +175,13 @@ const silkDrop = {
   }),
 };
 
-const INDIAN_MOBILE_REGEX = /^[6-9]\d{9}$/;
-
 export default function LoginPage() {
   const router = useRouter();
   const { locale, setLocale, t } = useLanguage();
 
   const [selectedCropId, setSelectedCropId] = useState<CropPresetId>("tomato");
-  const [authMethod, setAuthMethod] = useState<AuthMethod>("phone");
-
-  // Phone OTP states
-  const [phoneDigits, setPhoneDigits] = useState("");
-  const [otpStep, setOtpStep] = useState<OtpStep>("enter-phone");
-  const [otpDigits, setOtpDigits] = useState<string[]>([
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-  ]);
-  const [resendSeconds, setResendSeconds] = useState(0);
-  const [isSendingOtp, setIsSendingOtp] = useState(false);
-  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
-  const otpInputRefs = useRef<Array<HTMLInputElement | null>>([]);
-
-  // Email Auth states
-  const [mode, setMode] = useState<AuthMode>("signin");
-  const [fullName, setFullName] = useState("");
-  const [district, setDistrict] = useState("Mandya");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (otpStep !== "verify-otp" || resendSeconds <= 0) return;
-    const timer = window.setInterval(() => {
-      setResendSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [otpStep, resendSeconds]);
 
   const activePreset =
     CROP_PRESETS.find((p) => p.id === selectedCropId) ?? CROP_PRESETS[0];
@@ -250,214 +190,8 @@ export default function LoginPage() {
     (activePreset.nearest.netTotal / activePreset.optimal.netTotal) * 100
   );
 
-  const isPhoneValid = INDIAN_MOBILE_REGEX.test(phoneDigits);
-  const otpToken = otpDigits.join("");
-
-  const mapOtpError = (raw: string): string => {
-    const lower = raw.toLowerCase();
-    if (lower.includes("expired")) return t.auth.otp.expiredOtpError;
-    if (
-      lower.includes("rate") ||
-      lower.includes("too many") ||
-      lower.includes("429") ||
-      lower.includes("over_sms_send_rate_limit")
-    ) {
-      return t.auth.otp.rateLimitError;
-    }
-    if (lower.includes("invalid") || lower.includes("token")) {
-      return t.auth.otp.invalidOtpError;
-    }
-    return raw;
-  };
-
-  const getNextRoute = async (userId?: string): Promise<string> => {
-    const params =
-      typeof window !== "undefined"
-        ? new URLSearchParams(window.location.search)
-        : null;
-    const requestedNext = params?.get("next");
-    if (requestedNext && requestedNext.startsWith("/")) {
-      return requestedNext;
-    }
-    if (userId) {
-      const profile = await fetchFarmerProfile(userId);
-      if (!profile) {
-        return "/profile";
-      }
-    }
-    return "/";
-  };
-
-  const handleMethodChange = (nextMethod: AuthMethod) => {
-    setAuthMethod(nextMethod);
-    setErrorMessage(null);
-    setNoticeMessage(null);
-  };
-
-  const handleModeChange = (nextMode: AuthMode) => {
-    setMode(nextMode);
-    setErrorMessage(null);
-    setNoticeMessage(null);
-  };
-
-  const handleSendOtp = async (event?: FormEvent<HTMLFormElement>) => {
-    event?.preventDefault();
-    setErrorMessage(null);
-    setNoticeMessage(null);
-
-    if (!isPhoneValid) {
-      setErrorMessage(t.auth.otp.invalidPhoneError);
-      return;
-    }
-
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      setErrorMessage(t.auth.missingSupabaseError);
-      return;
-    }
-
-    setIsSendingOtp(true);
-    try {
-      const { error } = await supabase.auth.signInWithOtp({
-        phone: `+91${phoneDigits}`,
-      });
-
-      if (error) {
-        setErrorMessage(mapOtpError(error.message));
-        return;
-      }
-
-      setOtpStep("verify-otp");
-      setOtpDigits(["", "", "", "", "", ""]);
-      setResendSeconds(60);
-      setTimeout(() => {
-        otpInputRefs.current[0]?.focus();
-      }, 60);
-    } finally {
-      setIsSendingOtp(false);
-    }
-  };
-
-  const handleOtpDigitChange = (index: number, value: string) => {
-    const clean = value.replace(/\D/g, "");
-    if (!clean) {
-      setOtpDigits((prev) => {
-        const next = [...prev];
-        next[index] = "";
-        return next;
-      });
-      return;
-    }
-
-    if (clean.length > 1) {
-      const chars = clean.slice(0, 6).split("");
-      setOtpDigits((prev) => {
-        const next = [...prev];
-        chars.forEach((ch, idx) => {
-          if (index + idx < 6) next[index + idx] = ch;
-        });
-        return next;
-      });
-      const focusIdx = Math.min(5, index + chars.length);
-      otpInputRefs.current[focusIdx]?.focus();
-      return;
-    }
-
-    setOtpDigits((prev) => {
-      const next = [...prev];
-      next[index] = clean;
-      return next;
-    });
-    if (index < 5) {
-      otpInputRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handleOtpKeyDown = (
-    index: number,
-    event: KeyboardEvent<HTMLInputElement>
-  ) => {
-    if (event.key === "Backspace" && !otpDigits[index] && index > 0) {
-      setOtpDigits((prev) => {
-        const next = [...prev];
-        next[index - 1] = "";
-        return next;
-      });
-      otpInputRefs.current[index - 1]?.focus();
-    } else if (event.key === "ArrowLeft" && index > 0) {
-      otpInputRefs.current[index - 1]?.focus();
-    } else if (event.key === "ArrowRight" && index < 5) {
-      otpInputRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handleOtpPaste = (event: ClipboardEvent<HTMLInputElement>) => {
-    event.preventDefault();
-    const pasted = event.clipboardData
-      .getData("text")
-      .replace(/\D/g, "")
-      .slice(0, 6);
-    if (!pasted) return;
-    const next = ["", "", "", "", "", ""];
-    for (let i = 0; i < pasted.length; i += 1) {
-      next[i] = pasted[i];
-    }
-    setOtpDigits(next);
-    const focusIdx = Math.min(5, pasted.length);
-    otpInputRefs.current[focusIdx]?.focus();
-  };
-
-  const handleVerifyOtp = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setErrorMessage(null);
-    setNoticeMessage(null);
-
-    if (otpToken.length !== 6) {
-      setErrorMessage(t.auth.otp.incompleteOtpError);
-      return;
-    }
-
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      setErrorMessage(t.auth.missingSupabaseError);
-      return;
-    }
-
-    setIsVerifyingOtp(true);
-    try {
-      const { error } = await supabase.auth.verifyOtp({
-        phone: `+91${phoneDigits}`,
-        token: otpToken,
-        type: "sms",
-      });
-
-      if (error) {
-        setErrorMessage(mapOtpError(error.message));
-        return;
-      }
-
-      if (typeof window !== "undefined") {
-        window.sessionStorage.removeItem("kisanbhav_demo_mode");
-        window.sessionStorage.setItem("kisanbhav_just_logged_in", "1");
-      }
-
-      const params =
-        typeof window !== "undefined"
-          ? new URLSearchParams(window.location.search)
-          : null;
-      const requestedNext = params?.get("next");
-      const target =
-        requestedNext && requestedNext.startsWith("/") ? requestedNext : "/";
-      router.push(target);
-      router.refresh();
-    } finally {
-      setIsVerifyingOtp(false);
-    }
-  };
-
   const handleGoogleSignIn = async () => {
     setErrorMessage(null);
-    setNoticeMessage(null);
 
     const supabase = getSupabaseClient();
     if (!supabase) {
@@ -468,12 +202,20 @@ export default function LoginPage() {
     setIsGoogleLoading(true);
     try {
       window.sessionStorage.removeItem("kisanbhav_demo_mode");
+      const params =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search)
+          : null;
+      const requestedNext = params?.get("next");
+      const redirectPath =
+        requestedNext && requestedNext.startsWith("/") ? requestedNext : "/";
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
           redirectTo:
             typeof window !== "undefined"
-              ? `${window.location.origin}/`
+              ? `${window.location.origin}${redirectPath}`
               : undefined,
         },
       });
@@ -487,71 +229,6 @@ export default function LoginPage() {
         err instanceof Error ? err.message : "Google sign-in failed."
       );
       setIsGoogleLoading(false);
-    }
-  };
-
-  const handleEmailSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setErrorMessage(null);
-    setNoticeMessage(null);
-
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      setErrorMessage(t.auth.missingSupabaseError);
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    try {
-      if (mode === "signin") {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
-
-        if (error) {
-          setErrorMessage(error.message);
-          return;
-        }
-
-        window.sessionStorage.removeItem("kisanbhav_demo_mode");
-        const target = await getNextRoute(data.user?.id);
-        router.push(target);
-        router.refresh();
-      } else {
-        const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-          options: {
-            emailRedirectTo:
-              typeof window !== "undefined"
-                ? `${window.location.origin}/`
-                : undefined,
-            data: {
-              full_name: fullName.trim(),
-              district,
-            },
-          },
-        });
-
-        if (error) {
-          setErrorMessage(error.message);
-          return;
-        }
-
-        if (data.session) {
-          window.sessionStorage.removeItem("kisanbhav_demo_mode");
-          const target = await getNextRoute(data.user?.id);
-          router.push(target);
-          router.refresh();
-        } else {
-          setNoticeMessage(t.auth.signUpConfirmNotice);
-          setMode("signin");
-        }
-      }
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
@@ -815,7 +492,7 @@ export default function LoginPage() {
           </motion.div>
         </section>
 
-        {/* RIGHT PANEL: Tactile Bilingual Auth Card */}
+        {/* RIGHT PANEL: Tactile Bilingual Google Sign-In Card */}
         <motion.section
           variants={silkDrop}
           initial="hidden"
@@ -825,7 +502,7 @@ export default function LoginPage() {
         >
           <div className="rounded-3xl border border-amber-200/40 bg-[#FFFDF8]/95 p-6 text-slate-900 shadow-[0_28px_70px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:p-8">
             {/* Top Row: Back link + Prominent ಕನ್ನಡ | English Pill Toggle */}
-            <div className="mb-4 flex items-center justify-between gap-3">
+            <div className="mb-6 flex items-center justify-between gap-3">
               <Link
                 href="/"
                 className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3 py-1 text-xs font-bold text-slate-700 transition-colors hover:border-amber-300 hover:bg-amber-50"
@@ -892,374 +569,89 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="mb-4">
-              <h2 className="text-xl font-extrabold tracking-tight text-slate-900">
+            {/* Centered Emblem + Heading */}
+            <div className="mb-6 text-center">
+              <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-300/70 bg-amber-50 shadow-xs">
+                <Image
+                  src="/images/kisanbhav-logo.png"
+                  alt="KisanBhav logo"
+                  width={44}
+                  height={44}
+                  className="h-11 w-11 rounded-full object-cover"
+                />
+              </div>
+              <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
                 {t.auth.signInTab}
               </h2>
-              <p className="mt-0.5 text-xs font-medium text-stone-600">
+              <p className="mt-1.5 text-xs font-medium leading-relaxed text-stone-600 sm:text-sm">
                 {t.auth.pageSubtitle}
               </p>
             </div>
 
-            {/* Inline Error / Notice Alert Banners */}
+            {/* Inline Error Banner */}
             {errorMessage && (
               <div
                 role="alert"
-                className="mb-4 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-800 sm:text-sm"
+                className="mb-5 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-800 sm:text-sm"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
                 <span>{errorMessage}</span>
               </div>
             )}
 
-            {noticeMessage && (
-              <div
-                role="status"
-                className="mb-4 flex items-start gap-2.5 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-xs font-semibold text-teal-900 sm:text-sm"
-              >
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
-                <span>{noticeMessage}</span>
-              </div>
-            )}
+            {/* Primary & Front-and-Center Google Sign-In CTA */}
+            <GlassShatterButton
+              type="button"
+              disabled={isGoogleLoading}
+              onClick={handleGoogleSignIn}
+              className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-2xl border-2 border-amber-400/80 bg-white px-5 py-4 text-sm font-extrabold text-slate-900 shadow-[0_12px_30px_rgba(245,158,11,0.18)] transition-all hover:-translate-y-0.5 hover:border-amber-500 hover:bg-amber-50/70 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-65 sm:text-base"
+            >
+              {isGoogleLoading ? (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin text-amber-600" />
+                  <span>{t.auth.googleRedirectingLabel}</span>
+                </>
+              ) : (
+                <>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    className="h-5 w-5 shrink-0"
+                  >
+                    <path
+                      fill="#4285F4"
+                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.5 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.02v3.14C3.03 21.18 7.21 24 12 24Z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.03 14.04A7.18 7.18 0 0 1 4.65 12c0-.71.13-1.4.38-2.04V6.82H1.02A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.02 5.18l4.01-3.14Z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.03 2.82 1.02 6.82l4.01 3.14C6.01 6.94 8.76 4.75 12 4.75Z"
+                    />
+                  </svg>
+                  <span>{t.auth.googleSignInButton}</span>
+                </>
+              )}
+            </GlassShatterButton>
 
-            {/* Auth Method Switcher: Phone OTP (Primary) vs Email */}
-            <div className="mb-4 grid grid-cols-2 gap-2 rounded-2xl border border-stone-200 bg-[#F7F2EA] p-1">
-              <button
-                type="button"
-                onClick={() => handleMethodChange("phone")}
-                className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-extrabold transition-all sm:text-sm ${
-                  authMethod === "phone"
-                    ? "border border-white/80 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-400 text-slate-950 shadow-sm"
-                    : "text-slate-700 hover:bg-white/70"
-                }`}
-              >
-                {t.auth.otp.phoneTab}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleMethodChange("email")}
-                className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-extrabold transition-all sm:text-sm ${
-                  authMethod === "email"
-                    ? "border border-white/80 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-400 text-slate-950 shadow-sm"
-                    : "text-slate-700 hover:bg-white/70"
-                }`}
-              >
-                {t.auth.otp.emailTab}
-              </button>
+            {/* Benefits Pill */}
+            <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 px-3.5 py-2.5 text-center text-xs font-semibold text-emerald-900">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700" />
+              <span>
+                {locale === "kn"
+                  ? "ಸೇವ್ ಮಾಡಿದ ಲೆಕ್ಕಾಚಾರಗಳು ಮತ್ತು ಬೆಳಿಗ್ಗೆ 8:00 ಗಂಟೆಯ ಇಮೇಲ್ ದರ ಅಲರ್ಟ್ ಪಡೆಯಿರಿ"
+                  : "Unlock saved mandi calculations & daily 8:00 AM email price alerts"}
+              </span>
             </div>
 
-            {authMethod === "phone" ? (
-              otpStep === "enter-phone" ? (
-                <form onSubmit={handleSendOtp} className="space-y-3.5">
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="farmer-phone"
-                      className="block text-xs font-bold text-slate-700 sm:text-sm"
-                    >
-                      {t.auth.otp.phoneLabel}
-                    </label>
-                    <div className="flex items-center overflow-hidden rounded-2xl border-2 border-stone-200 bg-[#F7F2EA]/70 transition-colors focus-within:border-amber-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-amber-400/30">
-                      <span className="flex items-center gap-1.5 border-r border-stone-200 bg-amber-50/90 px-3.5 py-3 text-sm font-extrabold text-amber-950">
-                        <Phone className="h-4 w-4 text-amber-700" />
-                        <span>+91</span>
-                      </span>
-                      <input
-                        id="farmer-phone"
-                        type="tel"
-                        inputMode="numeric"
-                        autoComplete="tel-national"
-                        maxLength={10}
-                        required
-                        value={phoneDigits}
-                        onChange={(e) => {
-                          const next = e.target.value
-                            .replace(/\D/g, "")
-                            .slice(0, 10);
-                          setPhoneDigits(next);
-                          if (errorMessage) setErrorMessage(null);
-                        }}
-                        placeholder={t.auth.otp.phonePlaceholder}
-                        className="w-full bg-transparent px-4 py-3 text-base font-extrabold tracking-widest text-slate-900 placeholder:tracking-normal placeholder:text-stone-400 focus:outline-none"
-                      />
-                    </div>
-                    {phoneDigits.length > 0 && !isPhoneValid && (
-                      <p className="text-[11px] font-semibold text-amber-800">
-                        {t.auth.otp.phoneValidationHint}
-                      </p>
-                    )}
-                  </div>
-
-                  <GlassShatterButton
-                    type="submit"
-                    disabled={isSendingOtp || isGoogleLoading}
-                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-white/80 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-400 px-5 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-65"
-                  >
-                    {isSendingOtp ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>{t.auth.otp.sendingOtpLabel}</span>
-                      </>
-                    ) : (
-                      <span>{t.auth.otp.sendOtpButton}</span>
-                    )}
-                  </GlassShatterButton>
-                </form>
-              ) : (
-                <form onSubmit={handleVerifyOtp} className="space-y-4">
-                  <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50/75 px-3.5 py-2.5 text-xs">
-                    <span className="font-bold text-amber-950">
-                      {t.auth.otp.otpSentTitle(
-                        maskIndianPhone(`+91${phoneDigits}`)
-                      )}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOtpStep("enter-phone");
-                        setErrorMessage(null);
-                      }}
-                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 font-extrabold text-amber-800 hover:underline"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                      <span>{t.auth.otp.changePhoneButton}</span>
-                    </button>
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="block text-xs font-bold text-slate-700">
-                      {t.auth.otp.otpInputLabel}
-                    </label>
-                    <div className="grid grid-cols-6 gap-2">
-                      {otpDigits.map((digit, index) => (
-                        <input
-                          key={index}
-                          ref={(el) => {
-                            otpInputRefs.current[index] = el;
-                          }}
-                          type="text"
-                          inputMode="numeric"
-                          autoComplete={index === 0 ? "one-time-code" : "off"}
-                          maxLength={6}
-                          value={digit}
-                          onChange={(e) =>
-                            handleOtpDigitChange(index, e.target.value)
-                          }
-                          onKeyDown={(e) => handleOtpKeyDown(index, e)}
-                          onPaste={handleOtpPaste}
-                          aria-label={`OTP digit ${index + 1}`}
-                          className="h-12 w-full rounded-xl border-2 border-stone-200 bg-[#F7F2EA]/75 text-center text-lg font-black text-slate-900 tabular-nums transition-colors focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/30 sm:h-13 sm:text-xl"
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs font-bold">
-                    {resendSeconds > 0 ? (
-                      <span className="text-stone-500 tabular-nums">
-                        {t.auth.otp.resendIn(resendSeconds)}
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={isSendingOtp}
-                        onClick={() => handleSendOtp()}
-                        className="cursor-pointer font-extrabold text-amber-700 hover:underline disabled:opacity-50"
-                      >
-                        {t.auth.otp.resendOtpButton}
-                      </button>
-                    )}
-                  </div>
-
-                  <GlassShatterButton
-                    type="submit"
-                    disabled={isVerifyingOtp || otpToken.length !== 6}
-                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-white/80 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-400 px-5 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-65"
-                  >
-                    {isVerifyingOtp ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>{t.auth.otp.verifyingOtpLabel}</span>
-                      </>
-                    ) : (
-                      <span>{t.auth.otp.verifyOtpButton}</span>
-                    )}
-                  </GlassShatterButton>
-                </form>
-              )
-            ) : (
-              <>
-                <div className="mb-4 grid grid-cols-2 gap-2 rounded-2xl border border-stone-200 bg-[#F7F2EA] p-1">
-                  <button
-                    type="button"
-                    onClick={() => handleModeChange("signin")}
-                    className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-extrabold transition-all sm:text-sm ${
-                      mode === "signin"
-                        ? "border border-white/80 bg-amber-200 text-slate-950 shadow-2xs"
-                        : "text-slate-700 hover:bg-white/70"
-                    }`}
-                  >
-                    {t.auth.signInTab}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleModeChange("signup")}
-                    className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-extrabold transition-all sm:text-sm ${
-                      mode === "signup"
-                        ? "border border-white/80 bg-amber-200 text-slate-950 shadow-2xs"
-                        : "text-slate-700 hover:bg-white/70"
-                    }`}
-                  >
-                    {t.auth.signUpTab}
-                  </button>
-                </div>
-
-                <form onSubmit={handleEmailSubmit} className="space-y-3">
-                  {mode === "signup" && (
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div className="space-y-1">
-                        <label
-                          htmlFor="auth-fullname"
-                          className="block text-xs font-bold text-slate-700"
-                        >
-                          {t.auth.fullNameLabel}
-                        </label>
-                        <div className="relative">
-                          <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-600" />
-                          <input
-                            id="auth-fullname"
-                            type="text"
-                            required
-                            value={fullName}
-                            onChange={(e) => setFullName(e.target.value)}
-                            placeholder={t.auth.fullNamePlaceholder}
-                            className="w-full rounded-xl border border-stone-200 bg-[#F7F2EA]/60 py-2.5 pl-9 pr-3 text-sm font-semibold text-slate-900 placeholder:text-stone-400 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/30"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-1">
-                        <label
-                          htmlFor="auth-district"
-                          className="block text-xs font-bold text-slate-700"
-                        >
-                          {t.auth.districtLabel}
-                        </label>
-                        <div className="relative">
-                          <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-600" />
-                          <select
-                            id="auth-district"
-                            value={district}
-                            onChange={(e) => setDistrict(e.target.value)}
-                            className="w-full rounded-xl border border-stone-200 bg-[#F7F2EA]/60 py-2.5 pl-9 pr-3 text-sm font-semibold text-slate-900 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/30"
-                          >
-                            <option value="Mandya">
-                              {t.auth.districtOptions.Mandya}
-                            </option>
-                            <option value="Hassan">
-                              {t.auth.districtOptions.Hassan}
-                            </option>
-                            <option value="Tumakuru">
-                              {t.auth.districtOptions.Tumakuru}
-                            </option>
-                            <option value="Mysuru">
-                              {t.auth.districtOptions.Mysuru}
-                            </option>
-                            <option value="Other">
-                              {t.auth.districtOptions.Other}
-                            </option>
-                          </select>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="auth-email"
-                      className="block text-xs font-bold text-slate-700"
-                    >
-                      {t.auth.emailLabel}
-                    </label>
-                    <div className="relative">
-                      <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-600" />
-                      <input
-                        id="auth-email"
-                        type="email"
-                        required
-                        autoComplete="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder={t.auth.emailPlaceholder}
-                        className="w-full rounded-xl border border-stone-200 bg-[#F7F2EA]/60 py-2.5 pl-10 pr-4 text-sm font-semibold text-slate-900 placeholder:text-stone-400 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/30"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="auth-password"
-                      className="block text-xs font-bold text-slate-700"
-                    >
-                      {t.auth.passwordLabel}
-                    </label>
-                    <div className="relative">
-                      <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-600" />
-                      <input
-                        id="auth-password"
-                        type={showPassword ? "text" : "password"}
-                        required
-                        minLength={6}
-                        autoComplete={
-                          mode === "signin" ? "current-password" : "new-password"
-                        }
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder={t.auth.passwordPlaceholder}
-                        className="w-full rounded-xl border border-stone-200 bg-[#F7F2EA]/60 py-2.5 pl-10 pr-11 text-sm font-semibold text-slate-900 placeholder:text-stone-400 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/30"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((prev) => !prev)}
-                        aria-label={
-                          showPassword
-                            ? t.auth.hidePasswordAria
-                            : t.auth.showPasswordAria
-                        }
-                        className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer rounded-lg p-1 text-stone-500 hover:bg-amber-50 hover:text-amber-700"
-                      >
-                        {showPassword ? (
-                          <EyeOff className="h-4 w-4" />
-                        ) : (
-                          <Eye className="h-4 w-4" />
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  <GlassShatterButton
-                    type="submit"
-                    disabled={isSubmitting || isGoogleLoading}
-                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-white/80 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-400 px-5 py-3 text-sm font-extrabold text-slate-950 shadow-md transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-65"
-                  >
-                    {isSubmitting ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>{t.auth.submittingLabel}</span>
-                      </>
-                    ) : (
-                      <span>
-                        {mode === "signin"
-                          ? t.auth.signInSubmit
-                          : t.auth.signUpSubmit}
-                      </span>
-                    )}
-                  </GlassShatterButton>
-                </form>
-              </>
-            )}
-
             {/* OR Divider */}
-            <div className="my-4 flex items-center gap-3">
+            <div className="my-5 flex items-center gap-3">
               <span className="h-px flex-1 bg-stone-200" />
               <span className="text-xs font-bold tracking-wide text-stone-400">
                 {t.auth.orDivider}
@@ -1267,63 +659,21 @@ export default function LoginPage() {
               <span className="h-px flex-1 bg-stone-200" />
             </div>
 
-            {/* Secondary OAuth & Guest Access Options */}
-            <div className="space-y-2.5">
-              <GlassShatterButton
-                type="button"
-                disabled={isGoogleLoading || isSubmitting || isSendingOtp || isVerifyingOtp}
-                onClick={handleGoogleSignIn}
-                className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-2xl border-2 border-stone-200 bg-white px-5 py-3 text-xs font-extrabold text-slate-900 shadow-sm transition-all hover:-translate-y-0.5 hover:border-amber-400 hover:bg-amber-50/70 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-65 sm:text-sm"
-              >
-                {isGoogleLoading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin text-amber-600" />
-                    <span>{t.auth.googleRedirectingLabel}</span>
-                  </>
-                ) : (
-                  <>
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 24 24"
-                      className="h-5 w-5 shrink-0"
-                    >
-                      <path
-                        fill="#4285F4"
-                        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.5 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.02v3.14C3.03 21.18 7.21 24 12 24Z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M5.03 14.04A7.18 7.18 0 0 1 4.65 12c0-.71.13-1.4.38-2.04V6.82H1.02A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.02 5.18l4.01-3.14Z"
-                      />
-                      <path
-                        fill="#EA4335"
-                        d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.03 2.82 1.02 6.82l4.01 3.14C6.01 6.94 8.76 4.75 12 4.75Z"
-                      />
-                    </svg>
-                    <span>{t.auth.googleSignInButton}</span>
-                  </>
-                )}
-              </GlassShatterButton>
-
-              <GlassShatterButton
-                type="button"
-                onClick={handleContinueAsDemo}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-3 text-xs font-extrabold text-amber-950 transition-colors hover:bg-amber-100 sm:text-sm"
-              >
-                <Sparkles className="h-4 w-4 text-amber-700" />
-                <span>{t.auth.demoBypassButton}</span>
-              </GlassShatterButton>
-            </div>
+            {/* Guest Access */}
+            <GlassShatterButton
+              type="button"
+              onClick={handleContinueAsDemo}
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-white/80 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-300 px-5 py-3.5 text-xs font-extrabold text-slate-950 shadow-md transition-transform hover:scale-[1.01] sm:text-sm"
+            >
+              <Sparkles className="h-4 w-4 text-amber-900" />
+              <span>{t.auth.demoBypassButton}</span>
+            </GlassShatterButton>
             <p className="mt-2 text-center text-[11px] font-medium text-stone-500">
               {t.auth.demoBypassHint}
             </p>
 
             {/* Legal Footer Links for Google OAuth Verification */}
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-3 border-t border-stone-200/80 pt-3 text-[11px] font-semibold text-stone-600">
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3 border-t border-stone-200/80 pt-3.5 text-[11px] font-semibold text-stone-600">
               <Link
                 href="/privacy"
                 className="transition-colors hover:text-amber-700 hover:underline"

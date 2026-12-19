@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LayoutGroup, motion } from "framer-motion";
 import {
   Apple,
@@ -15,6 +15,7 @@ import {
   Minus,
   Plus,
   RotateCcw,
+  Search,
   SlidersHorizontal,
   Sprout,
   TrendingUp,
@@ -37,6 +38,10 @@ import {
 import {
   computeFallbackDistances,
   fetchRoadDistancesFromOrigin,
+  findNearestKarnatakaDistrict,
+  formatLocalityToKannada,
+  resolveOriginFromCoordinates,
+  reverseGeocodeNominatim,
   type OriginLocation,
 } from "@/lib/distanceEngine";
 import { upsertFarmerProfile } from "@/lib/farmer-profile";
@@ -45,6 +50,7 @@ import {
   formatArrivalDate,
   formatINR,
   getCropDisplay,
+  getTranslations,
   type CropIconKind,
 } from "@/lib/i18n";
 import {
@@ -97,6 +103,13 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   const [commodities, setCommodities] = useState<string[]>(() =>
     getDistinctCommodities(initialRows)
   );
+  const [supabaseDistricts, setSupabaseDistricts] = useState<string[]>(() =>
+    Array.from(
+      new Set(initialRows.map((r) => r.district).filter(Boolean))
+    ).sort((a, b) => a.localeCompare(b))
+  );
+  const [selectedResultDistrict, setSelectedResultDistrict] =
+    useState<string>("ALL");
   const [globalMaxDate, setGlobalMaxDate] = useState<string | null>(() =>
     getMaxArrivalDate(initialRows)
   );
@@ -116,6 +129,15 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   const [hasManualOrigin, setHasManualOrigin] = useState<boolean>(false);
   const [isGpsModalOpen, setIsGpsModalOpen] = useState<boolean>(false);
   const [todayIso, setTodayIso] = useState<string>("");
+  const [supabaseDistances, setSupabaseDistances] = useState<
+    Record<string, number>
+  >({});
+  const [supabaseMarketDistricts, setSupabaseMarketDistricts] = useState<
+    Record<string, string>
+  >({});
+  const [supabaseMarketCoords, setSupabaseMarketCoords] = useState<
+    Record<string, { lat: number; lon: number }>
+  >({});
   const [marketDistances, setMarketDistances] = useState<
     Record<string, number>
   >(() =>
@@ -144,7 +166,16 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     DEFAULT_HAMALI_PER_QTL
   );
   const [focusedMarket, setFocusedMarket] = useState<string | null>(null);
+  const [selectedDestinationMarket, setSelectedDestinationMarket] = useState<
+    string | null
+  >(null);
   const [isLoadingCrop, setIsLoadingCrop] = useState<boolean>(false);
+  const [cropSearchQuery, setCropSearchQuery] = useState<string>("");
+  const [gpsLocalityStatus, setGpsLocalityStatus] = useState<
+    "idle" | "refining" | "resolved" | "saved" | "fallback"
+  >("idle");
+  const gpsRefineRequestIdRef = useRef(0);
+  const autoLoadedUserRef = useRef<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<
     "idle" | "saving" | "saved" | "guest-prompt" | "error"
   >("idle");
@@ -159,6 +190,10 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
       if (!active || !result) return;
 
       setCommodities(result.commodities);
+      setSupabaseDistricts(result.districts);
+      setSupabaseDistances(result.distances);
+      setSupabaseMarketDistricts(result.marketDistricts);
+      setSupabaseMarketCoords(result.marketCoords);
       if (result.maxArrivalDate) {
         setGlobalMaxDate(result.maxArrivalDate);
       }
@@ -199,18 +234,30 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const marketDistrictMap = useMemo(() => {
+    const map: Record<string, string> = { ...supabaseMarketDistricts };
+    for (const r of rows) {
+      if (r.market && r.district && !map[r.market]) {
+        map[r.market] = r.district;
+      }
+    }
+    return map;
+  }, [rows, supabaseMarketDistricts]);
+
   const knownMarketNames = useMemo(() => {
     const names = new Set<string>([
       ...Object.keys(MARKET_DISTANCES_KM),
       ...Object.keys(APMC_COORDINATES_MAP),
+      ...Object.keys(supabaseDistances),
+      ...Object.keys(supabaseMarketCoords),
     ]);
     for (const r of rows) {
       if (r.market) names.add(r.market);
     }
     return Array.from(names);
-  }, [rows]);
+  }, [rows, supabaseDistances, supabaseMarketCoords]);
 
-  // Recompute real OSRM road distances (with automatic Haversine × 1.25 fallback) whenever Origin changes
+  // Recompute real OSRM road distances (with automatic Haversine × 1.25 fallback) whenever Origin or Karnataka markets update
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
@@ -221,7 +268,12 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
         origin.lat,
         origin.lon,
         knownMarketNames,
-        controller.signal
+        controller.signal,
+        {
+          marketDistricts: marketDistrictMap,
+          dynamicCoords: supabaseMarketCoords,
+          supabaseDistances,
+        }
       );
       if (!active || controller.signal.aborted) return;
       setMarketDistances(res.distancesByMarket);
@@ -234,7 +286,25 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
       active = false;
       controller.abort();
     };
-  }, [origin.lat, origin.lon, knownMarketNames]);
+  }, [
+    origin.lat,
+    origin.lon,
+    knownMarketNames,
+    marketDistrictMap,
+    supabaseMarketCoords,
+    supabaseDistances,
+  ]);
+
+  const filteredCommodities = useMemo(() => {
+    const q = cropSearchQuery.trim().toLowerCase();
+    if (!q) return commodities;
+    return commodities.filter((commodity) => {
+      if (commodity.toLowerCase().includes(q)) return true;
+      const knLabel = getCropDisplay(commodity, "kn").name.toLowerCase();
+      const enLabel = getCropDisplay(commodity, "en").name.toLowerCase();
+      return knLabel.includes(q) || enLabel.includes(q);
+    });
+  }, [commodities, cropSearchQuery]);
 
   const availableVarieties = useMemo(
     () => getVarietiesForCrop(rows, selectedCrop),
@@ -267,7 +337,155 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     ]
   );
 
+  const availableResultDistricts = useMemo(() => {
+    const set = new Set<string>();
+    for (const m of rankedMandis) {
+      if (m.district) set.add(m.district);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [rankedMandis]);
+
+  const visibleRankedMandis = useMemo(() => {
+    if (selectedResultDistrict === "ALL") return rankedMandis;
+    return rankedMandis.filter(
+      (m) => m.district.toLowerCase() === selectedResultDistrict.toLowerCase()
+    );
+  }, [rankedMandis, selectedResultDistrict]);
+
   const bestMandi = rankedMandis[0] ?? null;
+
+  const activeDestinationMandi = useMemo(
+    () =>
+      (selectedDestinationMarket
+        ? rankedMandis.find((m) => m.market === selectedDestinationMarket)
+        : null) ?? bestMandi,
+    [bestMandi, rankedMandis, selectedDestinationMarket]
+  );
+
+  const [isSpeaking, setIsSpeaking] = useState(false);
+
+  const stopSpeech = useCallback(() => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsSpeaking(false);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    const frameId = window.requestAnimationFrame(() => {
+      setIsSpeaking(false);
+    });
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, [locale, activeDestinationMandi?.market]);
+
+  const handleToggleVoiceReadout = useCallback(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      return;
+    }
+
+    if (isSpeaking) {
+      stopSpeech();
+      return;
+    }
+
+    if (!activeDestinationMandi) return;
+
+    const synth = window.speechSynthesis;
+    synth.cancel();
+
+    const roundedNetPerQtl = String(
+      Math.round(activeDestinationMandi.netPerQtl)
+    );
+
+    const speakFallbackEnglish = () => {
+      const enT = getTranslations("en");
+      const originEn = origin.labelEn.split(",")[0]?.trim() || origin.labelEn;
+      const marketEn =
+        enT.markets[activeDestinationMandi.market] ??
+        activeDestinationMandi.market;
+      const fallbackUtterance = new SpeechSynthesisUtterance(
+        enT.routing.voiceSummaryText(originEn, marketEn, roundedNetPerQtl)
+      );
+      fallbackUtterance.lang = "en-IN";
+      fallbackUtterance.rate = 0.96;
+      const voices = synth.getVoices();
+      const enVoice =
+        voices.find((v) => v.lang.toLowerCase().startsWith("en-in")) ??
+        voices.find((v) => v.lang.toLowerCase().startsWith("en"));
+      if (enVoice) {
+        fallbackUtterance.voice = enVoice;
+      }
+      fallbackUtterance.onend = () => setIsSpeaking(false);
+      fallbackUtterance.onerror = () => setIsSpeaking(false);
+      setIsSpeaking(true);
+      synth.speak(fallbackUtterance);
+    };
+
+    const voices = synth.getVoices();
+    if (locale === "kn") {
+      const knVoice = voices.find((v) =>
+        v.lang.toLowerCase().startsWith("kn")
+      );
+      if (voices.length > 0 && !knVoice) {
+        speakFallbackEnglish();
+        return;
+      }
+
+      const originKn = origin.labelKn.split(",")[0]?.trim() || origin.labelKn;
+      const marketKn =
+        t.markets[activeDestinationMandi.market] ??
+        activeDestinationMandi.market;
+      const utterance = new SpeechSynthesisUtterance(
+        t.routing.voiceSummaryText(originKn, marketKn, roundedNetPerQtl)
+      );
+      utterance.lang = "kn-IN";
+      utterance.rate = 0.96;
+      if (knVoice) {
+        utterance.voice = knVoice;
+      }
+      utterance.onend = () => setIsSpeaking(false);
+      utterance.onerror = () => speakFallbackEnglish();
+      setIsSpeaking(true);
+      synth.speak(utterance);
+      return;
+    }
+
+    const originEn = origin.labelEn.split(",")[0]?.trim() || origin.labelEn;
+    const marketEn =
+      t.markets[activeDestinationMandi.market] ?? activeDestinationMandi.market;
+    const utterance = new SpeechSynthesisUtterance(
+      t.routing.voiceSummaryText(originEn, marketEn, roundedNetPerQtl)
+    );
+    utterance.lang = "en-IN";
+    utterance.rate = 0.96;
+    const enVoice =
+      voices.find((v) => v.lang.toLowerCase().startsWith("en-in")) ??
+      voices.find((v) => v.lang.toLowerCase().startsWith("en"));
+    if (enVoice) {
+      utterance.voice = enVoice;
+    }
+    utterance.onend = () => setIsSpeaking(false);
+    utterance.onerror = () => setIsSpeaking(false);
+    setIsSpeaking(true);
+    synth.speak(utterance);
+  }, [
+    activeDestinationMandi,
+    isSpeaking,
+    locale,
+    origin.labelEn,
+    origin.labelKn,
+    stopSpeech,
+    t,
+  ]);
 
   const extraGain = useMemo(() => {
     if (!bestMandi) {
@@ -319,6 +537,8 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   const handleSelectCrop = async (commodity: string) => {
     setSelectedCrop(commodity);
     setSelectedVariety("ALL");
+    setSelectedResultDistrict("ALL");
+    setSelectedDestinationMarket(null);
     setSaveStatus("idle");
 
     setIsLoadingCrop(true);
@@ -334,6 +554,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
 
   const adjustQuantity = (delta: number) => {
     setQuantityQtl((prev) => Math.max(1, prev + delta));
+    setSelectedDestinationMarket(null);
     setSaveStatus("idle");
   };
 
@@ -370,7 +591,8 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   }, [registerLoadHandler, handleLoadSavedCalculation]);
 
   const handleSaveCurrentCalculation = async () => {
-    if (!bestMandi) return;
+    const targetMandi = activeDestinationMandi;
+    if (!targetMandi) return;
     if (!user) {
       setSaveStatus("guest-prompt");
       return;
@@ -385,9 +607,9 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
       quantity_quintals: quantityQtl,
       transport_rate_per_km: ratePerKm,
       hamali_per_qtl: hamaliPerQtl,
-      best_market: bestMandi.market,
-      net_profit_per_qtl: bestMandi.netPerQtl,
-      total_net_profit: bestMandi.totalNet,
+      best_market: targetMandi.market,
+      net_profit_per_qtl: targetMandi.netPerQtl,
+      total_net_profit: targetMandi.totalNet,
     });
 
     if (ok) {
@@ -416,19 +638,65 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     return () => window.cancelAnimationFrame(raf);
   }, []);
 
-  // Apply authenticated farmer's saved preferred_district / localStorage origin,
-  // or trigger the post-login GPS permission modal when neither exists yet.
+  // Apply authenticated farmer's saved Supabase location (latitude, longitude,
+  // district, taluk, locality) -> localStorage -> preferred_district, or open
+  // the post-login GPS modal when no saved location exists yet.
   useEffect(() => {
-    if (authLoading || isLoadingProfile || !user) return;
+    if (!user) {
+      autoLoadedUserRef.current = null;
+      return;
+    }
+    if (authLoading || isLoadingProfile) return;
+    if (autoLoadedUserRef.current === user.id) return;
 
     const resolvedKey = `kisanbhav_gps_prompt_resolved_${user.id}`;
     const savedOriginKey = `kisanbhav_saved_origin_${user.id}`;
 
     const raf = window.requestAnimationFrame(() => {
+      autoLoadedUserRef.current = user.id;
       const savedOriginRaw = window.localStorage.getItem(savedOriginKey);
       const hasResolvedFlag = window.localStorage.getItem(resolvedKey) === "true";
 
       window.sessionStorage.removeItem("kisanbhav_just_logged_in");
+
+      if (
+        !hasManualOrigin &&
+        typeof farmerProfile?.latitude === "number" &&
+        typeof farmerProfile?.longitude === "number"
+      ) {
+        const lat = farmerProfile.latitude;
+        const lon = farmerProfile.longitude;
+        const fallback = resolveOriginFromCoordinates(lat, lon);
+        const districtEn =
+          farmerProfile.district ||
+          farmerProfile.preferred_district ||
+          fallback.districtEn;
+        const matchedDistrict = KARNATAKA_DISTRICTS.find(
+          (d) => d.nameEn.toLowerCase() === districtEn?.toLowerCase()
+        );
+        const labelEn = farmerProfile.locality?.trim() || fallback.labelEn;
+        const labelKn =
+          formatLocalityToKannada(labelEn, lat, lon) || fallback.labelKn;
+
+        const restoredOrigin: OriginLocation = {
+          labelEn,
+          labelKn,
+          districtEn,
+          districtKn: matchedDistrict?.nameKn ?? fallback.districtKn,
+          lat,
+          lon,
+          source: "gps",
+        };
+        setOrigin(restoredOrigin);
+        setSelectedDestinationMarket(null);
+        setGpsLocalityStatus("saved");
+        window.localStorage.setItem(resolvedKey, "true");
+        window.localStorage.setItem(
+          savedOriginKey,
+          JSON.stringify(restoredOrigin)
+        );
+        return;
+      }
 
       if (!hasManualOrigin && savedOriginRaw) {
         try {
@@ -438,7 +706,15 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
             typeof parsed.lat === "number" &&
             typeof parsed.lon === "number"
           ) {
-            setOrigin(parsed);
+            const normalizedOrigin =
+              parsed.labelEn && parsed.labelKn
+                ? parsed
+                : resolveOriginFromCoordinates(parsed.lat, parsed.lon);
+            setOrigin(normalizedOrigin);
+            setSelectedDestinationMarket(null);
+            if (normalizedOrigin.source === "gps") {
+              setGpsLocalityStatus("saved");
+            }
             return;
           }
         } catch {
@@ -463,6 +739,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
             lon: taluk.lon,
             source: "manual",
           });
+          setSelectedDestinationMarket(null);
           return;
         }
       }
@@ -490,6 +767,91 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     [user]
   );
 
+  const saveUserLocationToSupabase = useCallback(
+    async (locOrigin: OriginLocation) => {
+      if (!user) return;
+      const { district: nearestDistrict, taluk: nearestTaluk } =
+        findNearestKarnatakaDistrict(locOrigin.lat, locOrigin.lon);
+      const resolvedDistrict = locOrigin.districtEn || nearestDistrict.nameEn;
+
+      const { data } = await upsertFarmerProfile({
+        id: user.id,
+        phone: user.phone ?? farmerProfile?.phone ?? null,
+        email: user.email ?? farmerProfile?.email ?? null,
+        full_name:
+          farmerProfile?.full_name ??
+          (user.user_metadata?.full_name as string | undefined) ??
+          (user.user_metadata?.name as string | undefined) ??
+          null,
+        preferred_district: resolvedDistrict,
+        latitude: locOrigin.lat,
+        longitude: locOrigin.lon,
+        district: resolvedDistrict,
+        taluk: nearestTaluk.nameEn,
+        locality: locOrigin.labelEn,
+        preferred_commodities:
+          farmerProfile?.preferred_commodities &&
+          farmerProfile.preferred_commodities.length > 0
+            ? farmerProfile.preferred_commodities
+            : ["Rice", "Tomato", "Copra"],
+        daily_alerts_enabled: farmerProfile?.daily_alerts_enabled ?? true,
+        preferred_language: farmerProfile?.preferred_language ?? locale,
+      });
+
+      if (data) {
+        setFarmerProfileState(data);
+      }
+    },
+    [farmerProfile, locale, setFarmerProfileState, user]
+  );
+
+  const refineGpsOriginWithNominatim = useCallback(
+    async (baseOrigin: OriginLocation) => {
+      if (baseOrigin.source !== "gps") {
+        gpsRefineRequestIdRef.current += 1;
+        setGpsLocalityStatus("idle");
+        return;
+      }
+
+      const reqId = ++gpsRefineRequestIdRef.current;
+      setGpsLocalityStatus("refining");
+
+      const geocoded = await reverseGeocodeNominatim(
+        baseOrigin.lat,
+        baseOrigin.lon,
+        locale
+      );
+
+      if (reqId !== gpsRefineRequestIdRef.current) {
+        return;
+      }
+
+      if (!geocoded) {
+        // Silently keep the nearest Karnataka taluk/district fallback
+        setGpsLocalityStatus("fallback");
+        return;
+      }
+
+      const refinedOrigin: OriginLocation = {
+        ...baseOrigin,
+        labelEn: geocoded.labelEn,
+        labelKn: geocoded.labelKn,
+      };
+
+      setOrigin((prev) =>
+        prev.source === "gps" &&
+        prev.lat === baseOrigin.lat &&
+        prev.lon === baseOrigin.lon
+          ? refinedOrigin
+          : prev
+      );
+      persistResolvedOrigin(refinedOrigin);
+      setGpsLocalityStatus("resolved");
+      void saveUserLocationToSupabase(refinedOrigin);
+    },
+    [locale, persistResolvedOrigin, saveUserLocationToSupabase]
+  );
+
   const handleGpsModalClose = useCallback(() => {
     if (user && typeof window !== "undefined") {
       window.localStorage.setItem(
@@ -510,10 +872,13 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     }) => {
       setHasManualOrigin(true);
       setOrigin(nextOrigin);
+      setSelectedDestinationMarket(null);
+      setFocusedMarket(null);
       setCustomDistances({});
       setSaveStatus("idle");
       persistResolvedOrigin(nextOrigin);
       setIsGpsModalOpen(false);
+      void refineGpsOriginWithNominatim(nextOrigin);
 
       // Refresh displayed mandi prices from Supabase after setting farmer origin
       const [summary, liveCropRows] = await Promise.all([
@@ -522,6 +887,10 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
       ]);
       if (summary) {
         setCommodities(summary.commodities);
+        setSupabaseDistricts(summary.districts);
+        setSupabaseDistances(summary.distances);
+        setSupabaseMarketDistricts(summary.marketDistricts);
+        setSupabaseMarketCoords(summary.marketCoords);
         if (summary.maxArrivalDate) setGlobalMaxDate(summary.maxArrivalDate);
         if (summary.districtCount > 0 && summary.marketCount > 0) {
           setCoverageCounts({
@@ -538,6 +907,10 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
       }
 
       if (user) {
+        const { taluk: nearestTaluk } = findNearestKarnatakaDistrict(
+          nextOrigin.lat,
+          nextOrigin.lon
+        );
         const { data } = await upsertFarmerProfile({
           id: user.id,
           phone: user.phone ?? farmerProfile?.phone ?? null,
@@ -545,8 +918,14 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
           full_name:
             farmerProfile?.full_name ??
             (user.user_metadata?.full_name as string | undefined) ??
+            (user.user_metadata?.name as string | undefined) ??
             null,
           preferred_district: districtNameEn,
+          latitude: nextOrigin.lat,
+          longitude: nextOrigin.lon,
+          district: districtNameEn,
+          taluk: nearestTaluk.nameEn,
+          locality: nextOrigin.labelEn,
           preferred_commodities:
             farmerProfile?.preferred_commodities &&
             farmerProfile.preferred_commodities.length > 0
@@ -564,6 +943,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
       farmerProfile,
       locale,
       persistResolvedOrigin,
+      refineGpsOriginWithNominatim,
       selectedCrop,
       setFarmerProfileState,
       user,
@@ -708,12 +1088,24 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
           {/* All-Karnataka Origin ("From") -> Auto-Locked #1 Destination ("To") */}
           <OriginDestinationPanel
             origin={origin}
+            isAuthenticated={Boolean(user)}
+            gpsLocalityStatus={gpsLocalityStatus}
+            supabaseDistricts={supabaseDistricts}
             onOriginChange={(nextOrigin) => {
               setHasManualOrigin(true);
               setOrigin(nextOrigin);
+              setSelectedDestinationMarket(null);
+              setFocusedMarket(null);
               setCustomDistances({});
               setSaveStatus("idle");
               persistResolvedOrigin(nextOrigin);
+              if (nextOrigin.source === "gps") {
+                void saveUserLocationToSupabase(nextOrigin);
+                void refineGpsOriginWithNominatim(nextOrigin);
+              } else {
+                gpsRefineRequestIdRef.current += 1;
+                setGpsLocalityStatus("idle");
+              }
             }}
             distanceEngine={distanceEngine}
             isCalculatingDistances={isCalculatingDistances}
@@ -725,14 +1117,21 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
             saveStatus={saveStatus}
             saveError={saveError}
             onSaveCalculation={handleSaveCurrentCalculation}
-            onSelectMarket={(mkt) => setFocusedMarket(mkt)}
+            selectedDestinationMarket={selectedDestinationMarket}
+            onSelectDestinationMarket={(mkt) => {
+              setSelectedDestinationMarket(mkt);
+              setFocusedMarket(mkt);
+              setSaveStatus("idle");
+            }}
+            isSpeaking={isSpeaking}
+            onToggleSpeak={handleToggleVoiceReadout}
             todayIso={todayIso}
           />
 
-          {/* 12-Column Agri-Fintech Workspace */}
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
-            {/* Sleek Left Control Dock (4 cols, sticky on desktop) */}
-            <aside className="space-y-5 rounded-3xl border border-stone-200/80 bg-white p-6 shadow-[0_16px_40px_rgba(17,24,39,0.06)] lg:sticky lg:top-24 lg:col-span-4">
+          {/* 12-Column Agri-Fintech Workspace (Independent L/R Column Scrolling on Desktop) */}
+          <div className="grid grid-cols-1 items-stretch gap-6 lg:h-[calc(100vh-88px)] lg:grid-cols-12 lg:gap-8 lg:overflow-hidden">
+            {/* Sleek Left Control Dock (4 cols, independently scrollable on desktop) */}
+            <aside className="space-y-5 rounded-3xl border border-stone-200/80 bg-white p-6 shadow-[0_16px_40px_rgba(17,24,39,0.06)] lg:col-span-4 lg:h-full lg:overflow-y-auto lg:pr-5">
               <div className="flex items-center justify-between border-b border-stone-200/80 pb-3.5">
                 <h3 className="flex items-center gap-2 text-base font-bold text-[#111827] sm:text-lg">
                   <SlidersHorizontal className="h-5 w-5 text-[#F59E0B]" />
@@ -751,59 +1150,96 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                 </div>
               </div>
 
-              {/* 16-Crop Selector (2-col grid, max-h-[260px]) */}
+              {/* Dynamic Karnataka Crop Dropdown + Searchable Grid (populated from all distinct Supabase commodities) */}
               <div className="space-y-2.5">
-                <span className="block text-xs font-semibold text-stone-600 sm:text-sm">
-                  {t.controls.selectCropLabel}
-                </span>
+                <label
+                  htmlFor="crop-select"
+                  className="block text-xs font-semibold text-stone-600 sm:text-sm"
+                >
+                  {t.controls.cropDropdownLabel}
+                </label>
                 {commodities.length > 0 ? (
-                  <div className="grid max-h-[260px] grid-cols-2 gap-2.5 overflow-y-auto p-1">
-                    {commodities.map((commodity) => {
-                      const isActive = selectedCrop === commodity;
-                      const display = getCropDisplay(commodity, locale);
-                      const Icon = getCropIcon(display.iconKind);
-
-                      const badgeClass = isActive
-                        ? "bg-amber-500 text-white shadow-xs"
-                        : display.iconKind === "tomato"
-                          ? "bg-rose-500/15 text-rose-600"
-                          : display.iconKind === "chilli"
-                            ? "bg-amber-500/15 text-amber-700"
-                            : "bg-teal-500/15 text-teal-700";
-
-                      return (
-                        <GlassShatterButton
-                          key={commodity}
-                          type="button"
-                          onClick={() => handleSelectCrop(commodity)}
-                          aria-pressed={isActive}
-                          className={`flex min-h-[64px] cursor-pointer flex-col justify-between rounded-2xl p-3 text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 ${
-                            isActive
-                              ? "border-2 border-amber-500 bg-gradient-to-br from-amber-100 via-amber-50 to-orange-100 font-bold text-amber-950 shadow-[0_8px_25px_rgba(245,158,11,0.28)]"
-                              : "border border-stone-200 bg-white text-slate-800 hover:bg-amber-50/60"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-1.5">
-                            <div
-                              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${badgeClass}`}
-                            >
-                              <Icon className="h-4 w-4" />
-                            </div>
-                            {isActive && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-2xs">
-                                <Check className="h-3 w-3" strokeWidth={3} />
-                                <span>{t.controls.activeBadge}</span>
-                              </span>
-                            )}
-                          </div>
-
-                          <p className="mt-2 whitespace-normal break-words text-xs font-bold leading-snug sm:text-[13px]">
+                  <>
+                    <select
+                      id="crop-select"
+                      value={selectedCrop}
+                      onChange={(e) => handleSelectCrop(e.target.value)}
+                      className="w-full rounded-xl border border-stone-200 bg-[#F7F2EA]/85 px-3.5 py-2.5 text-sm font-bold text-[#111827] transition-colors focus:border-[#F59E0B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/30"
+                    >
+                      {commodities.map((commodity) => {
+                        const display = getCropDisplay(commodity, locale);
+                        return (
+                          <option key={commodity} value={commodity}>
                             {display.name}
-                          </p>
-                        </GlassShatterButton>
-                      );
-                    })}
-                  </div>
+                          </option>
+                        );
+                      })}
+                    </select>
+
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-amber-700" />
+                      <input
+                        type="search"
+                        value={cropSearchQuery}
+                        onChange={(e) => setCropSearchQuery(e.target.value)}
+                        placeholder={t.controls.cropSearchPlaceholder}
+                        className="w-full rounded-xl border border-stone-200 bg-[#F7F2EA]/75 py-2 pl-9 pr-3 text-xs font-semibold text-slate-900 placeholder:text-stone-400 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+                      />
+                    </div>
+                    {filteredCommodities.length > 0 ? (
+                      <div className="grid max-h-[260px] grid-cols-2 gap-2.5 overflow-y-auto p-1">
+                        {filteredCommodities.map((commodity) => {
+                          const isActive = selectedCrop === commodity;
+                          const display = getCropDisplay(commodity, locale);
+                          const Icon = getCropIcon(display.iconKind);
+
+                          const badgeClass = isActive
+                            ? "bg-amber-500 text-white shadow-xs"
+                            : display.iconKind === "tomato"
+                              ? "bg-rose-500/15 text-rose-600"
+                              : display.iconKind === "chilli"
+                                ? "bg-amber-500/15 text-amber-700"
+                                : "bg-teal-500/15 text-teal-700";
+
+                          return (
+                            <GlassShatterButton
+                              key={commodity}
+                              type="button"
+                              onClick={() => handleSelectCrop(commodity)}
+                              aria-pressed={isActive}
+                              className={`flex min-h-[64px] cursor-pointer flex-col justify-between rounded-2xl p-3 text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 ${
+                                isActive
+                                  ? "border-2 border-amber-500 bg-gradient-to-br from-amber-100 via-amber-50 to-orange-100 font-bold text-amber-950 shadow-[0_8px_25px_rgba(245,158,11,0.28)]"
+                                  : "border border-stone-200 bg-white text-slate-800 hover:bg-amber-50/60"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1.5">
+                                <div
+                                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${badgeClass}`}
+                                >
+                                  <Icon className="h-4 w-4" />
+                                </div>
+                                {isActive && (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-2xs">
+                                    <Check className="h-3 w-3" strokeWidth={3} />
+                                    <span>{t.controls.activeBadge}</span>
+                                  </span>
+                                )}
+                              </div>
+
+                              <p className="mt-2 whitespace-normal break-words text-xs font-bold leading-snug sm:text-[13px]">
+                                {display.name}
+                              </p>
+                            </GlassShatterButton>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="rounded-xl border border-stone-200 bg-[#F7F2EA] p-3 text-xs font-medium text-stone-600">
+                        {t.controls.noMatchingCrops}
+                      </p>
+                    )}
+                  </>
                 ) : (
                   <p className="rounded-xl border border-stone-200 bg-[#F7F2EA] p-3 text-xs font-medium text-stone-600">
                     {t.controls.loadingCrops}
@@ -824,6 +1260,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                   value={selectedVariety}
                   onChange={(e) => {
                     setSelectedVariety(e.target.value);
+                    setSelectedDestinationMarket(null);
                     setSaveStatus("idle");
                   }}
                   className="w-full rounded-xl border border-stone-200 bg-[#F7F2EA]/70 px-3.5 py-3 text-sm font-semibold text-[#111827] transition-colors focus:border-[#F59E0B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/30"
@@ -865,6 +1302,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                       onChange={(e) => {
                         const val = Number.parseInt(e.target.value, 10);
                         setQuantityQtl(Number.isNaN(val) || val < 1 ? 1 : val);
+                        setSelectedDestinationMarket(null);
                         setSaveStatus("idle");
                       }}
                       className="w-16 bg-transparent text-center text-2xl font-extrabold text-[#111827] tabular-nums focus:outline-none"
@@ -913,6 +1351,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                         onChange={(e) => {
                           const val = Number.parseFloat(e.target.value);
                           setRatePerKm(Number.isNaN(val) || val < 0 ? 0 : val);
+                          setSelectedDestinationMarket(null);
                           setSaveStatus("idle");
                         }}
                         className="w-full rounded-xl border border-stone-200 bg-white py-2 pl-6 pr-10 text-sm font-bold text-[#111827] tabular-nums focus:border-[#F59E0B] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/30"
@@ -945,6 +1384,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                           setHamaliPerQtl(
                             Number.isNaN(val) || val < 0 ? 0 : val
                           );
+                          setSelectedDestinationMarket(null);
                           setSaveStatus("idle");
                         }}
                         className="w-full rounded-xl border border-stone-200 bg-white py-2 pl-6 pr-10 text-sm font-bold text-[#111827] tabular-nums focus:border-[#F59E0B] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/30"
@@ -962,8 +1402,8 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
               </div>
             </aside>
 
-            {/* Right Results Panel (8 cols): Visual Comparison Chart + Ranked APMC Cards */}
-            <div className="space-y-5 lg:col-span-8">
+            {/* Right Results Panel (8 cols, independently scrollable on desktop): Visual Comparison Chart + Ranked APMC Cards */}
+            <div className="space-y-5 lg:col-span-8 lg:h-full lg:overflow-y-auto lg:pr-2">
               {bestMandi ? (
                 <>
                   {/* Visual Net-Profit vs. Logistics Comparison Chart */}
@@ -991,8 +1431,8 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                       </div>
                     </div>
 
-                    <div className="space-y-3">
-                      {rankedMandis.map((mandi) => {
+                    <div className="max-h-[340px] space-y-3 overflow-y-auto pr-1">
+                      {visibleRankedMandis.map((mandi) => {
                         const marketLabel =
                           t.markets[mandi.market] ?? mandi.market;
                         const netWidth = Math.max(
@@ -1071,10 +1511,34 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                     </div>
                   </div>
 
-                  {/* Ranked APMC Cards */}
+                  {/* Ranked APMC Cards (with dynamic Karnataka District filter) */}
+                  <div className="flex flex-col justify-between gap-2 rounded-2xl border border-stone-200/80 bg-white/80 px-4 py-3 sm:flex-row sm:items-center">
+                    <label
+                      htmlFor="results-district-filter"
+                      className="text-xs font-bold text-stone-700 sm:text-sm"
+                    >
+                      {t.controls.filterDistrictLabel} ({visibleRankedMandis.length}/{rankedMandis.length})
+                    </label>
+                    <select
+                      id="results-district-filter"
+                      value={selectedResultDistrict}
+                      onChange={(e) => setSelectedResultDistrict(e.target.value)}
+                      className="rounded-xl border border-stone-200 bg-[#F7F2EA]/80 px-3 py-1.5 text-xs font-bold text-slate-900 focus:border-amber-500 focus:bg-white focus:outline-none sm:text-sm"
+                    >
+                      <option value="ALL">
+                        {t.controls.allDistrictsOption} ({availableResultDistricts.length})
+                      </option>
+                      {availableResultDistricts.map((dist) => (
+                        <option key={dist} value={dist}>
+                          {t.districts[dist] ?? dist}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
                   <LayoutGroup>
                     <div className="space-y-4">
-                      {rankedMandis.map((mandi) => {
+                      {visibleRankedMandis.map((mandi) => {
                         const isFirst = mandi.rank === 1;
                         const isHotspotSelected = focusedMarket === mandi.market;
                         const marketTitle =
@@ -1095,8 +1559,13 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                                 damping: 28,
                               },
                             }}
-                            onClick={() => setFocusedMarket(mandi.market)}
-                            className={`rounded-2xl border bg-white p-5 transition-all hover:shadow-md ${
+                            onClick={() => {
+                              setFocusedMarket(mandi.market);
+                              setSelectedDestinationMarket(
+                                isFirst ? null : mandi.market
+                              );
+                            }}
+                            className={`cursor-pointer rounded-2xl border bg-white p-5 transition-all hover:shadow-md ${
                               isFirst
                                 ? "border-amber-300/80 border-l-4 border-l-[#F59E0B] shadow-sm"
                                 : isHotspotSelected
@@ -1240,6 +1709,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                                         delete next[mandi.market];
                                         return next;
                                       });
+                                      setSelectedDestinationMarket(null);
                                       setSaveStatus("idle");
                                       return;
                                     }
@@ -1249,6 +1719,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                                         ...prev,
                                         [mandi.market]: parsed,
                                       }));
+                                      setSelectedDestinationMarket(null);
                                       setSaveStatus("idle");
                                     }
                                   }}

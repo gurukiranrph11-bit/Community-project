@@ -75,6 +75,36 @@ export function findNearestKarnatakaDistrict(
 }
 
 /**
+ * Synchronously resolves raw GPS coordinates to the nearest Karnataka district
+ * and specific taluk/area with bilingual English & Kannada labels (zero API wait).
+ */
+export function resolveOriginFromCoordinates(
+  lat: number,
+  lon: number
+): OriginLocation {
+  const { district, taluk } = findNearestKarnatakaDistrict(lat, lon);
+
+  const labelEn =
+    taluk.nameEn.toLowerCase() === district.nameEn.toLowerCase()
+      ? district.nameEn
+      : `${taluk.nameEn}, ${district.nameEn}`;
+  const labelKn =
+    taluk.nameKn === district.nameKn
+      ? district.nameKn
+      : `${taluk.nameKn}, ${district.nameKn}`;
+
+  return {
+    labelEn,
+    labelKn,
+    districtEn: district.nameEn,
+    districtKn: district.nameKn,
+    lat,
+    lon,
+    source: "gps",
+  };
+}
+
+/**
  * Finds the closest Karnataka APMC yard to given coordinates.
  */
 export function findNearestApmcMarket(lat: number, lon: number) {
@@ -106,17 +136,143 @@ export function estimateRoadKmHaversine(
   return Math.max(1, Math.round(straightKm * HAVERSINE_ROAD_FACTOR));
 }
 
+const KARNATAKA_PLACE_ALIAS_MAP: Record<string, string> = {
+  bangalore: "bengaluru",
+  "bangalore urban": "bengaluru urban",
+  "bangalore rural": "bengaluru rural",
+  mysore: "mysuru",
+  belgaum: "belagavi",
+  hubli: "hubballi",
+  shimoga: "shivamogga",
+  tumkur: "tumakuru",
+  bellary: "ballari",
+  gulbarga: "kalaburagi",
+  bijapur: "vijayapura",
+  chikmagalur: "chikkamagaluru",
+  davangere: "davanagere",
+  mangalore: "mangaluru",
+  hospet: "hosapete",
+  bagalkot: "bagalkote",
+  yadgiri: "yadgir",
+  chamarajnagar: "chamarajanagara",
+  chamrajnagar: "chamarajanagara",
+  chikkaballapur: "chikkaballapura",
+  ramanagar: "ramanagara",
+  arasikere: "arasikere",
+  arsikere: "arasikere",
+  krishnarajapet: "k.r. pet",
+  "kr pet": "k.r. pet",
+  "kr nagar": "k.r. nagar",
+  sagar: "sagara",
+  gangavati: "gangavathi",
+  shorapur: "surpur",
+};
+
+function normalizePlaceKey(raw: string | undefined): string {
+  if (!raw) return "";
+  const cleaned = raw
+    .replace(/\s*\(.*?\)\s*/g, " ")
+    .replace(/\s+APMC$/i, "")
+    .replace(/\s+district$/i, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+  return KARNATAKA_PLACE_ALIAS_MAP[cleaned] ?? cleaned;
+}
+
+function findCoordinatesInDistrictDirectory(
+  placeName: string
+): { lat: number; lon: number } | null {
+  const key = normalizePlaceKey(placeName);
+  if (!key) return null;
+
+  const firstSegment = normalizePlaceKey(key.split(/[-,/]/)[0]);
+
+  for (const district of KARNATAKA_DISTRICTS) {
+    if (
+      district.nameEn.toLowerCase() === key ||
+      district.nameEn.toLowerCase() === firstSegment
+    ) {
+      const primaryTaluk = district.taluks[0];
+      if (primaryTaluk) {
+        return { lat: primaryTaluk.lat, lon: primaryTaluk.lon };
+      }
+    }
+
+    for (const taluk of district.taluks) {
+      const talukKey = taluk.nameEn.toLowerCase();
+      if (talukKey === key || talukKey === firstSegment) {
+        return { lat: taluk.lat, lon: taluk.lon };
+      }
+    }
+  }
+
+  return null;
+}
+
+export interface DistanceLookupOptions {
+  marketDistricts?: Record<string, string>;
+  dynamicCoords?: Record<string, { lat: number; lon: number }>;
+  supabaseDistances?: Record<string, number>;
+}
+
+/**
+ * Resolves coordinates for ANY Karnataka APMC using:
+ * 1) Supabase cached coordinates from `mandi_distances`
+ * 2) Static `APMC_COORDINATES_MAP`
+ * 3) All-Karnataka 31-district & taluk directory match on market name
+ * 4) Fallback match on the row's district name
+ */
+export function resolveApmcCoordinates(
+  market: string,
+  district?: string,
+  dynamicCoords?: Record<string, { lat: number; lon: number }>
+): { lat: number; lon: number } | null {
+  const cached = dynamicCoords?.[market];
+  if (
+    cached &&
+    typeof cached.lat === "number" &&
+    typeof cached.lon === "number"
+  ) {
+    return cached;
+  }
+
+  const staticEntry = APMC_COORDINATES_MAP[market];
+  if (staticEntry) {
+    return { lat: staticEntry.lat, lon: staticEntry.lon };
+  }
+
+  const marketMatch = findCoordinatesInDistrictDirectory(market);
+  if (marketMatch) {
+    return marketMatch;
+  }
+
+  if (district) {
+    const districtMatch = findCoordinatesInDistrictDirectory(district);
+    if (districtMatch) {
+      return districtMatch;
+    }
+  }
+
+  return null;
+}
+
 /**
  * Computes offline/fallback Haversine * 1.25 road distances for all listed markets.
  */
 export function computeFallbackDistances(
   originLat: number,
   originLon: number,
-  marketNames: string[]
+  marketNames: string[],
+  options: DistanceLookupOptions = {}
 ): Record<string, number> {
   const result: Record<string, number> = {};
   for (const market of marketNames) {
-    const coords = APMC_COORDINATES_MAP[market];
+    const coords = resolveApmcCoordinates(
+      market,
+      options.marketDistricts?.[market],
+      options.dynamicCoords
+    );
     if (coords) {
       result[market] = estimateRoadKmHaversine(
         originLat,
@@ -125,28 +281,48 @@ export function computeFallbackDistances(
         coords.lon
       );
     } else {
-      result[market] = UNMAPPED_APMC_FALLBACK_KM;
+      result[market] =
+        options.supabaseDistances?.[market] ?? UNMAPPED_APMC_FALLBACK_KM;
     }
   }
   return result;
 }
 
 /**
- * Queries the keyless OSRM Driving Table API in a single batch call to retrieve
- * real road distances (km) from the farmer's origin to all Karnataka APMCs.
+ * Queries the keyless OSRM Driving Table API in chunks of 50 markets to retrieve
+ * real road distances (km) from the farmer's origin to ANY Karnataka APMC.
  * Automatically falls back to Haversine * 1.25 if offline or OSRM fails.
  */
 export async function fetchRoadDistancesFromOrigin(
   originLat: number,
   originLon: number,
   marketNames: string[],
-  callerSignal?: AbortSignal
+  callerSignal?: AbortSignal,
+  options: DistanceLookupOptions = {}
 ): Promise<DistanceEngineResult> {
   const uniqueMarkets = Array.from(new Set(marketNames)).filter(Boolean);
-  const fallback = computeFallbackDistances(originLat, originLon, uniqueMarkets);
+  const fallback = computeFallbackDistances(
+    originLat,
+    originLon,
+    uniqueMarkets,
+    options
+  );
 
-  const mappedMarkets = uniqueMarkets.filter((m) => Boolean(APMC_COORDINATES_MAP[m]));
-  if (mappedMarkets.length === 0) {
+  const mappedEntries = uniqueMarkets
+    .map((market) => ({
+      market,
+      coords: resolveApmcCoordinates(
+        market,
+        options.marketDistricts?.[market],
+        options.dynamicCoords
+      ),
+    }))
+    .filter(
+      (entry): entry is { market: string; coords: { lat: number; lon: number } } =>
+        Boolean(entry.coords)
+    );
+
+  if (mappedEntries.length === 0) {
     return { distancesByMarket: fallback, engine: "haversine-fallback" };
   }
 
@@ -159,43 +335,62 @@ export async function fetchRoadDistancesFromOrigin(
   const onCallerAbort = () => controller.abort();
   callerSignal?.addEventListener("abort", onCallerAbort);
 
+  const distancesByMarket: Record<string, number> = { ...fallback };
+  let osrmSucceeded = false;
+  const CHUNK_SIZE = 50;
+
   try {
-    const apmcCoordsParam = mappedMarkets
-      .map((market) => {
-        const c = APMC_COORDINATES_MAP[market];
-        return `${c.lon.toFixed(5)},${c.lat.toFixed(5)}`;
-      })
-      .join(";");
+    for (let i = 0; i < mappedEntries.length; i += CHUNK_SIZE) {
+      if (controller.signal.aborted) break;
+      const chunk = mappedEntries.slice(i, i + CHUNK_SIZE);
+      const apmcCoordsParam = chunk
+        .map(
+          ({ coords }) =>
+            `${coords.lon.toFixed(5)},${coords.lat.toFixed(5)}`
+        )
+        .join(";");
 
-    const url = `https://router.project-osrm.org/table/v1/driving/${originLon.toFixed(5)},${originLat.toFixed(5)};${apmcCoordsParam}?sources=0&annotations=distance`;
+      const url = `https://router.project-osrm.org/table/v1/driving/${originLon.toFixed(
+        5
+      )},${originLat.toFixed(5)};${apmcCoordsParam}?sources=0&annotations=distance`;
 
-    const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) {
-      return { distancesByMarket: fallback, engine: "haversine-fallback" };
-    }
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) continue;
 
-    const data = (await response.json()) as {
-      code?: string;
-      distances?: Array<Array<number | null>>;
-    };
+      const data = (await response.json()) as {
+        code?: string;
+        distances?: Array<Array<number | null>>;
+      };
 
-    const row = data.distances?.[0];
-    if (data.code !== "Ok" || !Array.isArray(row) || row.length < mappedMarkets.length + 1) {
-      return { distancesByMarket: fallback, engine: "haversine-fallback" };
-    }
-
-    const distancesByMarket: Record<string, number> = { ...fallback };
-    mappedMarkets.forEach((market, index) => {
-      const meters = row[index + 1];
-      if (typeof meters === "number" && Number.isFinite(meters) && meters >= 0) {
-        const km = meters / 1000;
-        distancesByMarket[market] = km < 0.4 ? 0 : Math.max(1, Math.round(km));
+      const row = data.distances?.[0];
+      if (
+        data.code !== "Ok" ||
+        !Array.isArray(row) ||
+        row.length < chunk.length + 1
+      ) {
+        continue;
       }
-    });
 
-    return { distancesByMarket, engine: "osrm" };
+      osrmSucceeded = true;
+      chunk.forEach(({ market }, index) => {
+        const meters = row[index + 1];
+        if (typeof meters === "number" && Number.isFinite(meters) && meters >= 0) {
+          const km = meters / 1000;
+          distancesByMarket[market] =
+            km < 0.4 ? 0 : Math.max(1, Math.round(km));
+        }
+      });
+    }
+
+    return {
+      distancesByMarket,
+      engine: osrmSucceeded ? "osrm" : "haversine-fallback",
+    };
   } catch {
-    return { distancesByMarket: fallback, engine: "haversine-fallback" };
+    return {
+      distancesByMarket,
+      engine: osrmSucceeded ? "osrm" : "haversine-fallback",
+    };
   } finally {
     clearTimeout(timeoutId);
     callerSignal?.removeEventListener("abort", onCallerAbort);
@@ -203,28 +398,125 @@ export async function fetchRoadDistancesFromOrigin(
 }
 
 export interface ReverseGeocodeResult {
+  labelEn: string;
+  labelKn: string;
   placeName: string;
   districtName?: string;
 }
 
+const ENGLISH_TO_KANNADA_ALIASES: Record<string, string> = {
+  bangalore: "ಬೆಂಗಳೂರು",
+  bengaluru: "ಬೆಂಗಳೂರು",
+  "bangalore urban": "ಬೆಂಗಳೂರು ನಗರ",
+  "bengaluru urban": "ಬೆಂಗಳೂರು ನಗರ",
+  "bangalore rural": "ಬೆಂಗಳೂರು ಗ್ರಾಮಾಂತರ",
+  "bengaluru rural": "ಬೆಂಗಳೂರು ಗ್ರಾಮಾಂತರ",
+  mysore: "ಮೈಸೂರು",
+  mysuru: "ಮೈಸೂರು",
+  belgaum: "ಬೆಳಗಾವಿ",
+  belagavi: "ಬೆಳಗಾವಿ",
+  bellary: "ಬಳ್ಳಾರಿ",
+  ballari: "ಬಳ್ಳಾರಿ",
+  gulbarga: "ಕಲಬುರಗಿ",
+  kalaburagi: "ಕಲಬುರಗಿ",
+  bijapur: "ವಿಜಯಪುರ",
+  vijayapura: "ವಿಜಯಪುರ",
+  shimoga: "ಶಿವಮೊಗ್ಗ",
+  shivamogga: "ಶಿವಮೊಗ್ಗ",
+  tumkur: "ತುಮಕೂರು",
+  tumakuru: "ತುಮಕೂರು",
+  chikmagalur: "ಚಿಕ್ಕಮಗಳೂರು",
+  chikkamagaluru: "ಚಿಕ್ಕಮಗಳೂರು",
+  mangalore: "ಮಂಗಳೂರು",
+  mangaluru: "ಮಂಗಳೂರು",
+  hubli: "ಹುಬ್ಬಳ್ಳಿ",
+  hubballi: "ಹುಬ್ಬಳ್ಳಿ",
+  dharwad: "ಧಾರವಾಡ",
+  mandya: "ಮಂಡ್ಯ",
+  hassan: "ಹಾಸನ",
+};
+
+function cleanRegionName(raw: string | undefined): string {
+  if (!raw) return "";
+  return raw
+    .replace(/\s+district$/i, "")
+    .replace(/\s+taluk$/i, "")
+    .replace(/^bangalore$/i, "Bengaluru")
+    .replace(/^bangalore\s+(urban|rural)$/i, "Bengaluru $1")
+    .trim();
+}
+
+function toKannadaPlaceToken(
+  token: string,
+  fallbackDistrict: KarnatakaDistrict
+): string {
+  const cleaned = cleanRegionName(token);
+  if (!cleaned) return "";
+  const lower = cleaned.toLowerCase();
+
+  if (ENGLISH_TO_KANNADA_ALIASES[lower]) {
+    return ENGLISH_TO_KANNADA_ALIASES[lower];
+  }
+
+  for (const district of KARNATAKA_DISTRICTS) {
+    if (district.nameEn.toLowerCase() === lower) {
+      return district.nameKn;
+    }
+    for (const taluk of district.taluks) {
+      if (taluk.nameEn.toLowerCase() === lower) {
+        return taluk.nameKn;
+      }
+    }
+  }
+
+  if (fallbackDistrict.nameEn.toLowerCase() === lower) {
+    return fallbackDistrict.nameKn;
+  }
+
+  return cleaned;
+}
+
 /**
- * Reverse-geocodes GPS coordinates via OpenStreetMap Nominatim without API keys.
+ * Formats an English locality string (e.g., "Magadi Road, Bengaluru Urban") into
+ * a bilingual Kannada label using known Karnataka districts/taluks.
+ */
+export function formatLocalityToKannada(
+  localityEn: string,
+  lat: number,
+  lon: number
+): string {
+  const trimmed = localityEn.trim();
+  if (!trimmed) return "";
+  const { district: fallbackDistrict } = findNearestKarnatakaDistrict(lat, lon);
+  const parts = trimmed
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return trimmed;
+  return parts
+    .map((part) => toKannadaPlaceToken(part, fallbackDistrict))
+    .join(", ");
+}
+
+/**
+ * Reverse-geocodes GPS coordinates via OpenStreetMap Nominatim for any location
+ * across Karnataka (zero API keys required, 2500ms timeout).
  */
 export async function reverseGeocodeNominatim(
   lat: number,
   lon: number,
-  locale: "kn" | "en"
+  _locale: "kn" | "en" = "en"
 ): Promise<ReverseGeocodeResult | null> {
+  void _locale;
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     return null;
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 5500);
+  const timeoutId = setTimeout(() => controller.abort(), 2500);
 
   try {
-    const lang = locale === "kn" ? "kn,en" : "en";
-    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}&accept-language=${encodeURIComponent(lang)}`;
+    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=16&addressdetails=1&namedetails=1&accept-language=en`;
     const response = await fetch(url, {
       signal: controller.signal,
       headers: {
@@ -236,23 +528,70 @@ export async function reverseGeocodeNominatim(
     const data = (await response.json()) as {
       display_name?: string;
       address?: Record<string, string | undefined>;
+      namedetails?: Record<string, string | undefined>;
     };
 
     const addr = data.address ?? {};
-    const placeName =
+    const primaryRaw =
       addr.village ||
       addr.town ||
-      addr.city ||
       addr.suburb ||
+      addr.neighbourhood ||
+      addr.road ||
       addr.hamlet ||
-      addr.county ||
-      addr.state_district ||
+      addr.city_district ||
       (data.display_name ? data.display_name.split(",")[0]?.trim() : undefined);
 
-    const districtName = addr.state_district || addr.county || addr.state;
+    const primary = cleanRegionName(primaryRaw);
 
+    const rawRegions = [addr.county, addr.state_district, addr.city]
+      .map(cleanRegionName)
+      .filter(Boolean);
+
+    const secondary =
+      rawRegions.find(
+        (candidate) =>
+          candidate.toLowerCase() !== primary.toLowerCase()
+      ) ?? rawRegions[0] ?? "";
+
+    const placeName = primary || secondary;
     if (!placeName) return null;
-    return { placeName, districtName };
+
+    const labelEn =
+      primary && secondary && primary.toLowerCase() !== secondary.toLowerCase()
+        ? `${primary}, ${secondary}`
+        : placeName;
+
+    const { district: nearestDistrict } = findNearestKarnatakaDistrict(lat, lon);
+
+    const knPrimaryFromOsm = data.namedetails?.["name:kn"]?.trim();
+    const hasKannadaScript = Boolean(
+      knPrimaryFromOsm && /[\u0C80-\u0CFF]/.test(knPrimaryFromOsm)
+    );
+    const knPrimary = hasKannadaScript
+      ? knPrimaryFromOsm!
+      : toKannadaPlaceToken(primary, nearestDistrict);
+    const knSecondary = secondary
+      ? toKannadaPlaceToken(secondary, nearestDistrict)
+      : "";
+
+    const labelKn =
+      knPrimary &&
+      knSecondary &&
+      knPrimary.toLowerCase() !== knSecondary.toLowerCase()
+        ? `${knPrimary}, ${knSecondary}`
+        : knPrimary || knSecondary || labelEn;
+
+    const districtName =
+      cleanRegionName(addr.state_district || addr.county || addr.city) ||
+      undefined;
+
+    return {
+      labelEn,
+      labelKn,
+      placeName,
+      districtName,
+    };
   } catch {
     return null;
   } finally {

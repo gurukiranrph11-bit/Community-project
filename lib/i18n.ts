@@ -88,8 +88,19 @@ export interface Translations {
     gpsUnavailableError: string;
     gpsTimeoutError: string;
     gpsOfflineGeocodeNote: string;
+    gpsNominatimSuccessNote: string;
+    gpsRefiningNote: string;
+    gpsSignInRequiredTitle: string;
+    gpsSignInRequiredBody: string;
+    gpsGoogleSignInCta: string;
+    gpsSavedInProfileNote: string;
     toBadge: string;
+    toManualBadge: string;
     autoLockedTag: string;
+    manualSelectedTag: string;
+    rankSelectedBadge: (rank: number) => string;
+    diffVsBestLabel: (diffFormatted: string, bestMarketName: string) => string;
+    resetToOptimalButton: string;
     grossRevenueLabel: string;
     transportDeductionLabel: string;
     hamaliDeductionLabel: string;
@@ -98,6 +109,13 @@ export interface Translations {
     customDistanceLabel: string;
     resetDistanceAria: string;
     customDistanceBadge: string;
+    listenButton: string;
+    stopListeningButton: string;
+    voiceSummaryText: (
+      originTaluk: string,
+      marketName: string,
+      netProfitPerQtl: string
+    ) => string;
   };
   controls: {
     heading: string;
@@ -128,6 +146,11 @@ export interface Translations {
     loadingCrops: string;
     loadingVarieties: string;
     fallbackCropSub: string;
+    cropSearchPlaceholder: string;
+    noMatchingCrops: string;
+    cropDropdownLabel: string;
+    filterDistrictLabel: string;
+    allDistrictsOption: string;
   };
   results: {
     bestChoiceBadge: string;
@@ -293,7 +316,7 @@ export const translations: Record<Locale, Translations> = {
       stateTag: "ಕರ್ನಾಟಕ",
     },
     nav: {
-      regionTag: "ಮಂಡ್ಯ • ಹಾಸನ • ತುಮಕೂರು",
+      regionTag: "ಕರ್ನಾಟಕ ಎಪಿಎಂಸಿ • All Karnataka Markets",
       toggleAriaLabel: "ಭಾಷೆಯನ್ನು ಕನ್ನಡ ಅಥವಾ ಇಂಗ್ಲಿಷ್‌ಗೆ ಬದಲಾಯಿಸಿ",
       kannadaLabel: "ಕನ್ನಡ",
       englishLabel: "English",
@@ -302,7 +325,7 @@ export const translations: Record<Locale, Translations> = {
       badge: "ಕರ್ನಾಟಕ ರೈತರಿಗಾಗಿ • ದೈನಂದಿನ ಎಪಿಎಂಸಿ ದರ",
       title: "ನಿಮ್ಮ ಬೆಳೆಗೆ ಅತಿ ಹೆಚ್ಚು ನಿವ್ವಳ ಲಾಭ ನೀಡುವ ಮಂಡಿಯನ್ನು ಹುಡುಕಿ",
       description:
-        "ಮಂಡ್ಯ, ಹಾಸನ ಮತ್ತು ತುಮಕೂರು ಎಪಿಎಂಸಿ ಮಾರುಕಟ್ಟೆಗಳ ದೈನಂದಿನ ಬೆಲೆಗಳನ್ನು ಸಾಗಣೆ ಮತ್ತು ಹಮಾಲಿ ವೆಚ್ಚ ಕಳೆದು ಹೋಲಿಸಿ, ನಿಮ್ಮ ಕೈಗೆ ಸಿಗುವ ನಿಜವಾದ ಲಾಭವನ್ನು ತಿಳಿಯಿರಿ.",
+        "ಕರ್ನಾಟಕದ ಎಲ್ಲಾ ಜಿಲ್ಲೆಗಳ ಎಪಿಎಂಸಿ ಮಾರುಕಟ್ಟೆಗಳ ದೈನಂದಿನ ಬೆಲೆಗಳನ್ನು ಸಾಗಣೆ ಮತ್ತು ಹಮಾಲಿ ವೆಚ್ಚ ಕಳೆದು ಹೋಲಿಸಿ, ನಿಮ್ಮ ಕೈಗೆ ಸಿಗುವ ನಿಜವಾದ ಲಾಭವನ್ನು ತಿಳಿಯಿರಿ.",
       ctaLabel: "ದರಗಳನ್ನು ಹೋಲಿಸಿ",
       updatedLabel: "ನವೀಕರಣ: 03 ಡಿಸೆಂ 2026 • ನೈಜ APMC ದತ್ತಾಂಶ",
       imageAlt: "ಮುಂಜಾನೆಯ ಬಿಸಿಲಿನಲ್ಲಿ ಮಂಡ್ಯದ ಹಚ್ಚ ಹಸಿರಿನ ಭತ್ತದ ಗದ್ದೆ",
@@ -311,16 +334,16 @@ export const translations: Record<Locale, Translations> = {
       spreadLabel: "ಪ್ರತಿ ಕ್ವಿಂಟಾಲ್ ವ್ಯತ್ಯಾಸ",
       sceneAriaLabel: "ಮಂಡ್ಯ ಭತ್ತದ ಗದ್ದೆಯಲ್ಲಿ ರೈತ ಸಸಿ ನೆಡುತ್ತಿರುವ 3D ದೃಶ್ಯ",
       story: {
-        chip: "ಮಂಡ್ಯ • ಹಾಸನ • ತುಮಕೂರು",
+        chip: "ಸಮಸ್ತ ಕರ್ನಾಟಕ • ನೇರ ಎಪಿಎಂಸಿ",
         beat1Headline: "ನಿಮ್ಮ ಬೆಳೆಗೆ ಅತಿ ಹೆಚ್ಚು ನಿವ್ವಳ ಲಾಭ ನೀಡುವ ಮಂಡಿ ತಿಳಿಯಿರಿ",
-        beat1Sub: "ದೈನಂದಿನ APMC ದರಗಳು, ದೂರ ಮತ್ತು ಸಾರಿಗೆ ವೆಚ್ಚದ ನೈಜ ಲೆಕ್ಕಾಚಾರ",
+        beat1Sub: "ಕರ್ನಾಟಕದ ಎಲ್ಲಾ APMC ದರಗಳು, ದೂರ ಮತ್ತು ಸಾರಿಗೆ ವೆಚ್ಚದ ನೈಜ ಲೆಕ್ಕಾಚಾರ",
         hudCoords: "LAT 12.5218° N • LON 76.8951° E",
-        hudMandi: "MANDYA APMC",
+        hudMandi: "KARNATAKA APMC",
         hudStatus: "ನೇರ ಮಾರುಕಟ್ಟೆ ದೃಶ್ಯ",
         scrollHint: "ಕೆಳಗೆ ಸ್ಕ್ರಾಲ್ ಮಾಡಿ",
         beat2Vision:
           "ಮಧ್ಯವರ್ತಿಗಳ ಗೊಂದಲವಿಲ್ಲದೆ, ಸಾರಿಗೆ ವೆಚ್ಚ ಕಳೆದು ನಿಖರ ನಿವ್ವಳ ಲಾಭ ತಿಳಿಯಿರಿ",
-        beat2Caption: "ಮಂಡ್ಯದಿಂದ ಹಾಸನ ಮತ್ತು ತುಮಕೂರು ಎಪಿಎಂಸಿ ವರೆಗೆ",
+        beat2Caption: "ಕರ್ನಾಟಕದ ಎಲ್ಲಾ ಜಿಲ್ಲೆಗಳ ಎಪಿಎಂಸಿ ಮಾರುಕಟ್ಟೆಗಳಲ್ಲಿ",
         beat3Tag: "ಭತ್ತದ ಗದ್ದೆ • ನೇರ ವೀಕ್ಷಣೆ",
         beat3Title: "ನಿಮ್ಮ ಬೆಳೆಗೆ ಉತ್ತಮ ಮಂಡಿ ಆಯ್ಕೆ ಈಗ ಕೈಯಲ್ಲೇ",
         snapshotTitle: "Agmarknet ಲೈವ್ ಸ್ನ್ಯಾಪ್‌ಶಾಟ್",
@@ -336,7 +359,7 @@ export const translations: Record<Locale, Translations> = {
     calculator: {
       sectionTitle: "ಮಂಡಿ ನಿವ್ವಳ ಲಾಭ ವಿಶ್ಲೇಷಣೆ",
       sectionSubtitle: "Net Mandi Profit Intelligence",
-      liveTelemetryPill: "Agmarknet ನೇರ ದತ್ತಾಂಶ • ಮಂಡ್ಯ • ಹಾಸನ • ತುಮಕೂರು",
+      liveTelemetryPill: "Agmarknet ನೇರ ದತ್ತಾಂಶ • ಸಮಸ್ತ ಕರ್ನಾಟಕ ಎಪಿಎಂಸಿ",
       bestMarketBadge: "ಅತ್ಯುತ್ತಮ ಮಂಡಿ • Best Market",
       optimalMandiBadge: "🏆 ಅತ್ಯುತ್ತಮ ಮಾರುಕಟ್ಟೆ • #1 Optimal Mandi",
       bestRealisationBadge: "🏆 #1 ಅತ್ಯುತ್ತಮ ನಿವ್ವಳ ಆದಾಯ",
@@ -345,10 +368,10 @@ export const translations: Record<Locale, Translations> = {
       profitLegend: "ನಿವ್ವಳ ಲಾಭ",
       logisticsLegend: "ಸಾಗಣೆ + ಹಮಾಲಿ",
       kpiBestMarketLabel: "ಅತ್ಯುತ್ತಮ ಮಾರುಕಟ್ಟೆ (#1)",
-      kpiExtraGainLabel: "ಹೆಚ್ಚುವರಿ ಲಾಭ (ಮಂಡ್ಯ APMC ಗಿಂತ)",
+      kpiExtraGainLabel: "ಹತ್ತಿರದ ಮಂಡಿಗಿಂತ ಹೆಚ್ಚುವರಿ ಲಾಭ",
       kpiMarketsLabel: "ಸಕ್ರಿಯ ದತ್ತಾಂಶ ಮತ್ತು ಮಂಡಿಗಳು",
       kpiMarketsCount: (count) => `${count} ಎಪಿಎಂಸಿ ಮಾರುಕಟ್ಟೆಗಳು`,
-      kpiBaselineNote: "ಸ್ಥಳೀಯ ಮಂಡ್ಯ ದರವೇ ಅತ್ಯುತ್ತಮ",
+      kpiBaselineNote: "ಸ್ಥಳೀಯ ಹತ್ತಿರದ ಮಂಡಿ ದರವೇ ಅತ್ಯುತ್ತಮ",
       chartTitle: "ನಿವ್ವಳ ಲಾಭ ಮತ್ತು ಸಾಗಣೆ ವೆಚ್ಚದ ಹೋಲಿಕೆ",
       chartSubtitle: "ಪ್ರತಿ ಮಂಡಿಯ ಮಾದರಿ ಬೆಲೆಯಲ್ಲಿ ನಿವ್ವಳ ಲಾಭ ಹಾಗೂ ಸಾಗಣೆ ವೆಚ್ಚದ ಪಾಲು",
       extraProfitCallout: (amountFormatted) => `+${amountFormatted} ಹೆಚ್ಚುವರಿ ಲಾಭ`,
@@ -358,16 +381,16 @@ export const translations: Record<Locale, Translations> = {
         `${marketName} ಗಿಂತ +${amountFormatted} ಹೆಚ್ಚು`,
     },
     routing: {
-      fromBadge: "ಮೂಲ ಸ್ಥಳ • From",
-      fromTitle: "ನೀವು ಬೆಳೆ ಕಳುಹಿಸುವ ಸ್ಥಳ",
-      gpsButton: "ನನ್ನ ಪ್ರಸ್ತುತ ಸ್ಥಳ ಬಳಸಿ • Use My Current Location",
+      fromBadge: "ಮೂಲ ಸ್ಥಳ",
+      fromTitle: "ರೈತರು ಬೆಳೆ ಕಳುಹಿಸುವ ಸ್ಥಳ",
+      gpsButton: "ನನ್ನ ಪ್ರಸ್ತುತ ಸ್ಥಳ ಬಳಸಿ",
       gpsLocating: "GPS ಸ್ಥಳ ಪಡೆಯಲಾಗುತ್ತಿದೆ...",
       gpsSourceTag: "GPS ನೇರ ಸ್ಥಳ",
       manualSourceTag: "ಜಿಲ್ಲೆ / ತಾಲೂಕು",
       searchPlaceholder: "ಜಿಲ್ಲೆ ಅಥವಾ ತಾಲೂಕು ಹುಡುಕಿ (ಉದಾ. ಹಾಸನ, ದಾವಣಗೆರೆ)...",
       noSearchMatches: "ಯಾವುದೇ ಜಿಲ್ಲೆ/ತಾಲೂಕು ಕಂಡುಬಂದಿಲ್ಲ",
-      districtLabel: "ಜಿಲ್ಲೆ (District)",
-      talukLabel: "ತಾಲೂಕು (Taluk)",
+      districtLabel: "ಜಿಲ್ಲೆ",
+      talukLabel: "ತಾಲೂಕು",
       osrmActiveLabel: "OSRM ನೈಜ ರಸ್ತೆ ದೂರ",
       haversineFallbackLabel: "ಆಫ್‌ಲೈನ್ Haversine ×1.25 ದೂರ",
       calculatingDistances: "ಎಲ್ಲಾ ಎಪಿಎಂಸಿ ರಸ್ತೆ ದೂರ ಲೆಕ್ಕಹಾಕಲಾಗುತ್ತಿದೆ...",
@@ -375,17 +398,38 @@ export const translations: Record<Locale, Translations> = {
       gpsPermissionDeniedError: "GPS ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಕೆಳಗೆ ಜಿಲ್ಲೆ ಮತ್ತು ತಾಲೂಕು ಆಯ್ಕೆಮಾಡಿ.",
       gpsUnavailableError: "ಪ್ರಸ್ತುತ GPS ಸ್ಥಳ ಲಭ್ಯವಿಲ್ಲ. ಕೈಯಾರೆ ಜಿಲ್ಲೆ/ತಾಲೂಕು ಆಯ್ಕೆಮಾಡಿ.",
       gpsTimeoutError: "GPS ಸಮಯ ಮೀರಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಜಿಲ್ಲೆ/ತಾಲೂಕು ಆಯ್ಕೆಮಾಡಿ.",
-      gpsOfflineGeocodeNote: "ಆಫ್‌ಲೈನ್ ಸ್ಥಿತಿ: GPS ನಿರ್ದೇಶಾಂಕ ಮತ್ತು Haversine ×1.25 ದೂರ ಬಳಸಲಾಗುತ್ತಿದೆ.",
+      gpsOfflineGeocodeNote: "GPS ನಿರ್ದೇಶಾಂಕಗಳಿಂದ ಹತ್ತಿರದ ಕರ್ನಾಟಕ ಜಿಲ್ಲೆ ಪತ್ತೆಯಾಗಿದೆ.",
+      gpsNominatimSuccessNote: "ನಿಖರ GPS ಸ್ಥಳದ ಹೆಸರು ಪತ್ತೆಯಾಗಿದೆ.",
+      gpsRefiningNote: "ನಿಖರ ಸ್ಥಳದ ಹೆಸರನ್ನು ಪಡೆಯಲಾಗುತ್ತಿದೆ...",
+      gpsSignInRequiredTitle: "Google ಸೈನ್-ಇನ್ ಅಗತ್ಯವಿದೆ",
+      gpsSignInRequiredBody:
+        "ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಪತ್ತೆಹಚ್ಚಲು ಮತ್ತು ಉಳಿಸಲು ದಯವಿಟ್ಟು Google ನೊಂದಿಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.",
+      gpsGoogleSignInCta: "Google ನೊಂದಿಗೆ ಮುಂದುವರಿಯಿರಿ",
+      gpsSavedInProfileNote: "ನಿಮ್ಮ ಖಾತೆಯಲ್ಲಿ ಉಳಿಸಿದ ಸ್ಥಳ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಲೋಡ್ ಆಗಿದೆ.",
       toBadge: "ಗಮ್ಯಸ್ಥಾನ: ಅತಿ ಹೆಚ್ಚು ಲಾಭದಾಯಕ ಎಪಿಎಂಸಿ",
-      autoLockedTag: "ಸ್ವಯಂ-ಆಯ್ಕೆ • Auto-Locked #1",
+      toManualBadge: "ಗಮ್ಯಸ್ಥಾನ: ಆಯ್ಕೆ ಮಾಡಿದ ಎಪಿಎಂಸಿ",
+      autoLockedTag: "ಸ್ವಯಂ-ಆಯ್ಕೆ: ಅತಿ ಹೆಚ್ಚು ನಿವ್ವಳ ಲಾಭ",
+      manualSelectedTag: "ಕೈಯಾರೆ ಆಯ್ಕೆ ಮಾಡಿದ ಮಂಡಿ",
+      rankSelectedBadge: (rank) => `#${rank} ಆಯ್ಕೆ (Selected)`,
+      diffVsBestLabel: (diffFormatted, bestMarketName) =>
+        `#1 ${bestMarketName} ಗಿಂತ -${diffFormatted}`,
+      resetToOptimalButton: "#1 ಅತ್ಯುತ್ತಮ ಮಂಡಿಗೆ ಹಿಂತಿರುಗಿ",
       grossRevenueLabel: "ಒಟ್ಟು ಮಾರಾಟ ಆದಾಯ",
       transportDeductionLabel: "ಸಾಗಣೆ ವೆಚ್ಚ",
       hamaliDeductionLabel: "ಹಮಾಲಿ ವೆಚ್ಚ",
       netTakeHomeLabel: "ಕೈಗೆ ಸಿಗುವ ನಿವ್ವಳ ಲಾಭ",
-      runnerUpsTitle: "#2 ಮತ್ತು #3 ಸಮೀಪದ ಸ್ಪರ್ಧಿ ಮಂಡಿಗಳು",
+      runnerUpsTitle: "ಟಾಪ್ 3 ಮಂಡಿಗಳನ್ನು ಹೋಲಿಸಲು ಕ್ಲಿಕ್ ಮಾಡಿ (#1 • #2 • #3)",
       customDistanceLabel: "ಕಸ್ಟಮ್ ದೂರ (ಕಿ.ಮೀ)",
       resetDistanceAria: "ಸ್ವಯಂಚಾಲಿತ ರಸ್ತೆ ದೂರಕ್ಕೆ ಮರುಹೊಂದಿಸಿ",
       customDistanceBadge: "ಕಸ್ಟಮ್",
+      listenButton: "ಕೇಳಿ",
+      stopListeningButton: "ನಿಲ್ಲಿಸಿ",
+      voiceSummaryText: (
+        originTaluk: string,
+        marketName: string,
+        netProfitPerQtl: string
+      ) =>
+        `${originTaluk} ಇಂದ ಕಳುಹಿಸಲು ಅತಿ ಹೆಚ್ಚು ನಿವ್ವಳ ಲಾಭ ನೀಡುವ ಮಂಡಿ ${marketName}. ಪ್ರತಿ ಕ್ವಿಂಟಲ್‌ಗೆ ನಿವ್ವಳ ಲಾಭ ${netProfitPerQtl} ರೂಪಾಯಿಗಳು.`,
     },
     controls: {
       heading: "ಬೆಳೆ ಮತ್ತು ವೆಚ್ಚದ ವಿವರ",
@@ -417,6 +461,11 @@ export const translations: Record<Locale, Translations> = {
       loadingCrops: "ಬೆಳೆಗಳ ಪಟ್ಟಿ ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
       loadingVarieties: "ತಳಿಗಳನ್ನು ಪಡೆಯಲಾಗುತ್ತಿದೆ...",
       fallbackCropSub: "ಎಪಿಎಂಸಿ ಬೆಳೆ",
+      cropSearchPlaceholder: "ಬೆಳೆ ಹುಡುಕಿ (ಉದಾ. Tomato, Arecanut, ರಾಗಿ)...",
+      noMatchingCrops: "ಹೊಂದಾಣಿಕೆಯಾಗುವ ಬೆಳೆ ಕಂಡುಬಂದಿಲ್ಲ",
+      cropDropdownLabel: "ಬೆಳೆ ಪಟ್ಟಿ (ಎಲ್ಲಾ ಕರ್ನಾಟಕ ಬೆಳೆಗಳು)",
+      filterDistrictLabel: "ಜಿಲ್ಲೆಯ ಪ್ರಕಾರ ಎಪಿಎಂಸಿ ಫಿಲ್ಟರ್ ಮಾಡಿ",
+      allDistrictsOption: "ಎಲ್ಲಾ ಕರ್ನಾಟಕ ಜಿಲ್ಲೆಗಳು",
     },
     results: {
       bestChoiceBadge: "#1 ಅತ್ಯುತ್ತಮ ನಿವ್ವಳ ಲಾಭ",
@@ -438,15 +487,15 @@ export const translations: Record<Locale, Translations> = {
       varietyTagPrefix: "ತಳಿ:",
       freshnessNote: "ಕಳೆದ 10 ದಿನಗಳ ತಾಜಾ ಮಾರುಕಟ್ಟೆ ಆವಕ",
       emptyState: "ಈ ಬೆಳೆ ಮತ್ತು ತಳಿಗೆ ಪ್ರಸ್ತುತ ಮಾರುಕಟ್ಟೆ ದತ್ತಾಂಶ ಲಭ್ಯವಿಲ್ಲ.",
-      updatedTodayBadge: "ಇಂದಿನ ದರ • Updated Today",
-      ratesAsOfBadge: (isoDate) => `ದಿನಾಂಕ: ${isoDate} • Rates as of ${isoDate}`,
+      updatedTodayBadge: "ಇಂದಿನ ದರ",
+      ratesAsOfBadge: (isoDate) => `ದಿನಾಂಕ: ${isoDate}`,
       syncStatusPill: (dateLabel, districts, markets) =>
         `ನವೀಕರಣ: ${dateLabel} • ${districts} ಜಿಲ್ಲೆಗಳು • ${markets} ಎಪಿಎಂಸಿಗಳು`,
     },
     footer: {
       builtFor: "ಕಿಸಾನ್‌ಭಾವ್ • ಕರ್ನಾಟಕದ ರೈತರಿಗಾಗಿ ನಿರ್ಮಿಸಲಾಗಿದೆ",
       sourceNote:
-        "ಮಂಡ್ಯ, ಹಾಸನ ಮತ್ತು ತುಮಕೂರು ಎಪಿಎಂಸಿ ಮಾರುಕಟ್ಟೆ ಆವಕ ದತ್ತಾಂಶ ಆಧಾರಿತ",
+        "ಸಮಸ್ತ ಕರ್ನಾಟಕ ಎಪಿಎಂಸಿ ಮಾರುಕಟ್ಟೆ ಆವಕ ದತ್ತಾಂಶ ಆಧಾರಿತ",
     },
     auth: {
       loginNavButton: "ಲಾಗಿನ್ • Login",
@@ -604,9 +653,44 @@ export const translations: Record<Locale, Translations> = {
       "Sira APMC": "ಶಿರಾ APMC",
     },
     districts: {
-      Mandya: "ಮಂಡ್ಯ",
+      Bagalkot: "ಬಾಗಲಕೋಟೆ",
+      Bagalkote: "ಬಾಗಲಕೋಟೆ",
+      Ballari: "ಬಳ್ಳಾರಿ",
+      Belagavi: "ಬೆಳಗಾವಿ",
+      Bellary: "ಬಳ್ಳಾರಿ",
+      Bengaluru: "ಬೆಂಗಳೂರು",
+      "Bengaluru Rural": "ಬೆಂಗಳೂರು ಗ್ರಾಮಾಂತರ",
+      "Bengaluru South": "ಬೆಂಗಳೂರು ದಕ್ಷಿಣ",
+      "Bengaluru Urban": "ಬೆಂಗಳೂರು ನಗರ",
+      Bidar: "ಬೀದರ್",
+      Chamarajanagar: "ಚಾಮರಾಜನಗರ",
+      Chamarajanagara: "ಚಾಮರಾಜನಗರ",
+      Chikkaballapur: "ಚಿಕ್ಕಬಳ್ಳಾಪುರ",
+      Chikkaballapura: "ಚಿಕ್ಕಬಳ್ಳಾಪುರ",
+      Chikkamagaluru: "ಚಿಕ್ಕಮಗಳೂರು",
+      Chitradurga: "ಚಿತ್ರದುರ್ಗ",
+      "Dakshina Kannada": "ದಕ್ಷಿಣ ಕನ್ನಡ",
+      Davanagere: "ದಾವಣಗೆರೆ",
+      Davangere: "ದಾವಣಗೆರೆ",
+      Dharwad: "ಧಾರವಾಡ",
+      Gadag: "ಗದಗ",
       Hassan: "ಹಾಸನ",
+      Haveri: "ಹಾವೇರಿ",
+      Kalaburagi: "ಕಲಬುರಗಿ",
+      Kodagu: "ಕೊಡಗು",
+      Kolar: "ಕೋಲಾರ",
+      Koppal: "ಕೊಪ್ಪಳ",
+      Mandya: "ಮಂಡ್ಯ",
+      Mysuru: "ಮೈಸೂರು",
+      Raichur: "ರಾಯಚೂರು",
+      Ramanagara: "ರಾಮನಗರ",
+      Shivamogga: "ಶಿವಮೊಗ್ಗ",
       Tumakuru: "ತುಮಕೂರು",
+      Udupi: "ಉಡುಪಿ",
+      "Uttara Kannada": "ಉತ್ತರ ಕನ್ನಡ",
+      Vijayanagara: "ವಿಜಯನಗರ",
+      Vijayapura: "ವಿಜಯಪುರ",
+      Yadgir: "ಯಾದಗಿರಿ",
     },
     varieties: {
       "Broken Rice": "ನುಚ್ಚು ಅಕ್ಕಿ (Broken Rice)",
@@ -630,7 +714,7 @@ export const translations: Record<Locale, Translations> = {
       stateTag: "Karnataka",
     },
     nav: {
-      regionTag: "Mandya • Hassan • Tumakuru",
+      regionTag: "Karnataka APMC • ಕರ್ನಾಟಕ ಎಪಿಎಂಸಿ",
       toggleAriaLabel: "Switch language between Kannada and English",
       kannadaLabel: "ಕನ್ನಡ",
       englishLabel: "English",
@@ -639,7 +723,7 @@ export const translations: Record<Locale, Translations> = {
       badge: "For Karnataka Farmers • Daily APMC Rates",
       title: "Find the Best Mandi for Maximum Net Profit",
       description:
-        "Compare live APMC prices across Mandya, Hassan & Tumakuru after transport and hamali costs.",
+        "Compare live APMC prices across all Karnataka districts after transport and hamali costs.",
       ctaLabel: "Compare Rates",
       updatedLabel: "Updated: 03 Dec 2026 • Verified APMC Data",
       imageAlt: "Lush sunlit paddy field in Mandya, Karnataka",
@@ -648,17 +732,17 @@ export const translations: Record<Locale, Translations> = {
       spreadLabel: "Diff/Qtl",
       sceneAriaLabel: "Interactive 3D Mandya paddy field with farmer planting rice saplings",
       story: {
-        chip: "MANDYA • HASSAN • TUMAKURU",
+        chip: "ALL KARNATAKA • LIVE APMC",
         beat1Headline: "Find the Best Mandi for Maximum Net Profit",
         beat1Sub:
-          "Compare live APMC prices across Mandya, Hassan & Tumakuru after transport and hamali costs.",
+          "Compare live APMC prices across all Karnataka districts after transport and hamali costs.",
         hudCoords: "LAT 12.5218° N • LON 76.8951° E",
-        hudMandi: "MANDYA APMC",
+        hudMandi: "KARNATAKA APMC",
         hudStatus: "AERIAL TELEMETRY",
         scrollHint: "Scroll to fly in",
         beat2Vision:
           "From raw mandi rates to real net profit after transport",
-        beat2Caption: "Across Mandya, Hassan & Tumakuru APMCs",
+        beat2Caption: "Across All Karnataka APMC Markets",
         beat3Tag: "EYE-LEVEL FIELD VIEW",
         beat3Title: "Every quintal priced against real haulage cost",
         snapshotTitle: "Agmarknet Live Snapshot",
@@ -674,19 +758,19 @@ export const translations: Record<Locale, Translations> = {
     calculator: {
       sectionTitle: "Net Mandi Profit Intelligence",
       sectionSubtitle: "ಮಂಡಿ ನಿವ್ವಳ ಲಾಭ ವಿಶ್ಲೇಷಣೆ",
-      liveTelemetryPill: "Agmarknet Live • Mandya • Hassan • Tumakuru",
+      liveTelemetryPill: "Agmarknet Live • All Karnataka APMCs",
       bestMarketBadge: "Best Market",
-      optimalMandiBadge: "🏆 ಅತ್ಯುತ್ತಮ ಮಾರುಕಟ್ಟೆ • #1 Optimal Mandi",
+      optimalMandiBadge: "🏆 #1 Optimal Mandi",
       bestRealisationBadge: "🏆 #1 Best Net Realisation",
       logisticsLabel: "Logistics",
       netRealisationLabel: "Net Realisation",
       profitLegend: "Net Profit",
       logisticsLegend: "Logistics Cost",
       kpiBestMarketLabel: "Best Market (#1)",
-      kpiExtraGainLabel: "Extra Gain vs Mandya APMC",
+      kpiExtraGainLabel: "Extra Gain vs Nearest APMC",
       kpiMarketsLabel: "Active Dataset & Markets",
       kpiMarketsCount: (count) => `${count} APMC Markets`,
-      kpiBaselineNote: "Local Mandya rate leads",
+      kpiBaselineNote: "Nearest local mandi leads",
       chartTitle: "Net Profit vs. Logistics Cost Comparison",
       chartSubtitle: "Side-by-side breakdown of net realisation and haulage cost per quintal",
       extraProfitCallout: (amountFormatted) => `+${amountFormatted} Extra Profit`,
@@ -696,9 +780,9 @@ export const translations: Record<Locale, Translations> = {
         `+${amountFormatted} extra vs ${marketName}`,
     },
     routing: {
-      fromBadge: "From • ಮೂಲ ಸ್ಥಳ",
+      fromBadge: "From",
       fromTitle: "Farmer Origin Location",
-      gpsButton: "Use My Current Location / ನನ್ನ ಪ್ರಸ್ತುತ ಸ್ಥಳ ಬಳಸಿ",
+      gpsButton: "Use My Current Location",
       gpsLocating: "Detecting GPS location...",
       gpsSourceTag: "GPS Live",
       manualSourceTag: "District / Taluk",
@@ -713,17 +797,38 @@ export const translations: Record<Locale, Translations> = {
       gpsPermissionDeniedError: "Location permission denied. Select your District & Taluk manually below.",
       gpsUnavailableError: "GPS position unavailable right now. Please select District & Taluk manually.",
       gpsTimeoutError: "GPS request timed out. Try again or select your District & Taluk manually.",
-      gpsOfflineGeocodeNote: "Offline mode: using GPS coordinates with Haversine ×1.25 road estimates.",
-      toBadge: "To: #1 Most Profitable APMC • ಗಮ್ಯಸ್ಥಾನ",
+      gpsOfflineGeocodeNote: "Matched nearest Karnataka district from your GPS coordinates.",
+      gpsNominatimSuccessNote: "Exact GPS locality detected.",
+      gpsRefiningNote: "Detecting exact locality name...",
+      gpsSignInRequiredTitle: "Sign in with Google Required",
+      gpsSignInRequiredBody:
+        "Please sign in with Google to detect and save your location.",
+      gpsGoogleSignInCta: "Continue with Google",
+      gpsSavedInProfileNote: "Loaded your saved farm location.",
+      toBadge: "To: #1 Most Profitable APMC",
+      toManualBadge: "To: Selected Destination APMC",
       autoLockedTag: "Auto-Locked #1",
+      manualSelectedTag: "Manually Selected",
+      rankSelectedBadge: (rank) => `#${rank} Selected`,
+      diffVsBestLabel: (diffFormatted, bestMarketName) =>
+        `-${diffFormatted} vs #1 ${bestMarketName}`,
+      resetToOptimalButton: "Switch back to #1 Best",
       grossRevenueLabel: "Gross Revenue",
       transportDeductionLabel: "Transport",
       hamaliDeductionLabel: "Hamali",
       netTakeHomeLabel: "Net Take-Home Profit",
-      runnerUpsTitle: "#2 & #3 Runner-Up Markets",
+      runnerUpsTitle: "Compare Top 3 Mandis (Click #1, #2, or #3)",
       customDistanceLabel: "Custom Distance (km)",
       resetDistanceAria: "Reset to calculated road distance",
       customDistanceBadge: "Custom",
+      listenButton: "Listen",
+      stopListeningButton: "Stop",
+      voiceSummaryText: (
+        originTaluk: string,
+        marketName: string,
+        netProfitPerQtl: string
+      ) =>
+        `From ${originTaluk}, the highest net profit market is ${marketName}, with a net profit of ${netProfitPerQtl} rupees per quintal.`,
     },
     controls: {
       heading: "Crop & Costs",
@@ -755,6 +860,11 @@ export const translations: Record<Locale, Translations> = {
       loadingCrops: "Loading available crops...",
       loadingVarieties: "Fetching varieties...",
       fallbackCropSub: "APMC Crop",
+      cropSearchPlaceholder: "Search crop (e.g. Tomato, Arecanut, Onion)...",
+      noMatchingCrops: "No matching crops found",
+      cropDropdownLabel: "All Karnataka Commodities",
+      filterDistrictLabel: "Filter APMCs by District",
+      allDistrictsOption: "All Karnataka Districts",
     },
     results: {
       bestChoiceBadge: "#1 Best Net Profit",
@@ -777,15 +887,15 @@ export const translations: Record<Locale, Translations> = {
       varietyTagPrefix: "Variety:",
       freshnessNote: "10-day fresh APMC arrivals",
       emptyState: "No market entries found for this crop and variety.",
-      updatedTodayBadge: "Updated Today • ಇಂದಿನ ದರ",
-      ratesAsOfBadge: (isoDate) => `Rates as of ${isoDate} • ದಿನಾಂಕ: ${isoDate}`,
+      updatedTodayBadge: "Updated Today",
+      ratesAsOfBadge: (isoDate) => `Rates as of ${isoDate}`,
       syncStatusPill: (dateLabel, districts, markets) =>
         `Synced: ${dateLabel} • ${districts} Districts • ${markets} APMCs`,
     },
     footer: {
       builtFor: "KisanBhav • Built for Karnataka Farmers",
       sourceNote:
-        "Powered by Mandya, Hassan & Tumakuru APMC market arrivals data",
+        "Powered by All-Karnataka AGMARKNET market arrivals data",
     },
     auth: {
       loginNavButton: "ಲಾಗಿನ್ • Login",
@@ -1139,9 +1249,9 @@ export function getCropDisplay(
   const entry = KNOWN_CROP_LABELS.find((item) => item.match(normalized));
 
   if (!entry) {
-    const cleanName = commodity.replace(/\(.*?\)/g, "").trim() || commodity;
+    const formattedEnglish = commodity.replace(/\s+/g, " ").trim();
     return {
-      name: cleanName,
+      name: formattedEnglish,
       subname: translations[locale].controls.fallbackCropSub,
       iconKind: "generic",
     };

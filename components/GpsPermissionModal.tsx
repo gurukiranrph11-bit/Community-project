@@ -17,10 +17,10 @@ import {
   KARNATAKA_DISTRICTS,
 } from "@/data/karnatakaLocations";
 import {
-  findNearestKarnatakaDistrict,
-  reverseGeocodeNominatim,
+  resolveOriginFromCoordinates,
   type OriginLocation,
 } from "@/lib/distanceEngine";
+import { getSupabaseClient } from "@/lib/supabase";
 
 interface GpsPermissionModalProps {
   isOpen: boolean;
@@ -58,8 +58,21 @@ export function GpsPermissionModal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isOpen, onClose]);
 
-  const handleRequestGps = () => {
+  const handleRequestGps = async () => {
     setErrorState(null);
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      onClose();
+      return;
+    }
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      onClose();
+      return;
+    }
 
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setShowManualPicker(true);
@@ -76,29 +89,12 @@ export function GpsPermissionModal({
       async (position) => {
         const lat = position.coords.latitude;
         const lon = position.coords.longitude;
-        const nearest = findNearestKarnatakaDistrict(lat, lon);
-        const geocoded = await reverseGeocodeNominatim(lat, lon, locale);
-
-        const coordsLabel = `${lat.toFixed(4)}° N, ${lon.toFixed(4)}° E`;
-        const resolvedLabel = geocoded
-          ? geocoded.districtName
-            ? `${geocoded.placeName}, ${geocoded.districtName}`
-            : geocoded.placeName
-          : `${nearest.taluk.nameEn}, ${nearest.district.nameEn} (${coordsLabel})`;
+        const resolvedOrigin = resolveOriginFromCoordinates(lat, lon);
 
         await onConfirmLocation({
-          origin: {
-            labelEn: resolvedLabel,
-            labelKn: geocoded
-              ? resolvedLabel
-              : `${nearest.taluk.nameKn}, ${nearest.district.nameKn} (${coordsLabel})`,
-            districtEn: nearest.district.nameEn,
-            districtKn: nearest.district.nameKn,
-            lat,
-            lon,
-            source: "gps",
-          },
-          districtNameEn: nearest.district.nameEn,
+          origin: resolvedOrigin,
+          districtNameEn:
+            resolvedOrigin.districtEn ?? DEFAULT_ORIGIN_DISTRICT.nameEn,
         });
 
         setIsLocating(false);
@@ -126,9 +122,9 @@ export function GpsPermissionModal({
         }
       },
       {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 60000,
+        enableHighAccuracy: false,
+        timeout: 3000,
+        maximumAge: 600000,
       }
     );
   };

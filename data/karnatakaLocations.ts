@@ -104,9 +104,13 @@ export const KARNATAKA_DISTRICTS: KarnatakaDistrict[] = [
     nameEn: "Bengaluru Urban",
     nameKn: "ಬೆಂಗಳೂರು ನಗರ",
     taluks: [
-      { id: "yeshwanthpur", nameEn: "Bengaluru North (Yeshwanthpur)", nameKn: "ಬೆಂಗಳೂರು ಉತ್ತರ", lat: 13.0258, lon: 77.5489 },
-      { id: "anekal", nameEn: "Anekal", nameKn: "ಆನೇಕಲ್", lat: 12.7109, lon: 77.6956 },
+      { id: "yeshwanthpur", nameEn: "Yeshwanthpur (Bengaluru North)", nameKn: "ಯಶವಂತಪುರ (ಬೆಂಗಳೂರು ಉತ್ತರ)", lat: 13.0258, lon: 77.5489 },
+      { id: "bengaluru-central", nameEn: "Shivajinagar (Bengaluru Central)", nameKn: "ಶಿವಾಜಿನಗರ (ಬೆಂಗಳೂರು ಕೇಂದ್ರ)", lat: 12.9716, lon: 77.5946 },
+      { id: "kr-puram", nameEn: "K.R. Puram (Bengaluru East)", nameKn: "ಕೆ.ಆರ್. ಪುರಂ (ಬೆಂಗಳೂರು ಪೂರ್ವ)", lat: 13.0012, lon: 77.696 },
+      { id: "kengeri", nameEn: "Kengeri (Bengaluru South)", nameKn: "ಕೆಂಗೇರಿ (ಬೆಂಗಳೂರು ದಕ್ಷಿಣ)", lat: 12.9073, lon: 77.482 },
       { id: "yelahanka", nameEn: "Yelahanka", nameKn: "ಯಲಹಂಕ", lat: 13.1007, lon: 77.5963 },
+      { id: "dasarahalli", nameEn: "Dasarahalli", nameKn: "ದಾಸರಹಳ್ಳಿ", lat: 13.0439, lon: 77.5125 },
+      { id: "anekal", nameEn: "Anekal", nameKn: "ಆನೇಕಲ್", lat: 12.7109, lon: 77.6956 },
     ],
   },
   {

@@ -22,9 +22,9 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "KisanBhav (ಕಿಸಾನ್‌ಭಾವ್) — Mandya • Hassan • Tumakuru Mandi Prices",
+  title: "KisanBhav (ಕಿಸಾನ್‌ಭಾವ್) — All-Karnataka Live APMC Mandi Prices",
   description:
-    "Compare live APMC prices across Mandya, Hassan & Tumakuru after transport and hamali costs.",
+    "Compare live APMC prices across all Karnataka districts after transport and hamali costs.",
   icons: {
     icon: "/images/kisanbhav-logo.png",
     shortcut: "/images/kisanbhav-logo.png",

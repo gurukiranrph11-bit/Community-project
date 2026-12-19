@@ -1,9 +1,10 @@
 """Daily All-Karnataka AGMARKNET -> Supabase PostgreSQL ETL sync script.
 
 Fetches all Karnataka daily mandi price arrival records from data.gov.in
-using offset pagination (limit=1000), normalizes KisanBhav's 16 target
-commodities, converts DD/MM/YYYY arrival dates to YYYY-MM-DD, and batch-upserts
-into public.mandi_prices without duplicates.
+using offset pagination (limit=1000), preserves every distinct Karnataka
+commodity reported by the API (normalizing common duplicate spellings),
+converts DD/MM/YYYY arrival dates to YYYY-MM-DD, and batch-upserts into
+public.mandi_prices without duplicates.
 """
 
 from __future__ import annotations
@@ -39,27 +40,9 @@ REQUEST_HEADERS = {
     "Accept": "application/json",
 }
 
-# Canonical 16 crops supported across KisanBhav UI & historical dataset
-TARGET_COMMODITIES: set[str] = {
-    "Banana",
-    "Beans",
-    "Copra",
-    "Coriander(Leaves)",
-    "Cotton",
-    "Ground Nut Seed",
-    "Maize",
-    "Onion",
-    "Paddy(Common)",
-    "Ragi(Finger Millet)",
-    "Red gram/Arhar/Tur(whole)",
-    "Rice",
-    "Sesamum(Sesame,Gingelly,Til)",
-    "Tamarind Fruit",
-    "Tomato",
-    "Wheat",
-}
-
-# Common AGMARKNET API commodity string variants mapped to canonical KisanBhav names
+# Common AGMARKNET API commodity string variants mapped to canonical spellings
+# so existing Kannada translations and saved calculations match seamlessly.
+# All other Karnataka commodities from data.gov.in pass through as-is.
 COMMODITY_ALIASES: dict[str, str] = {
     "banana": "Banana",
     "banana - green": "Banana",
@@ -113,9 +96,7 @@ def _canonical_commodity(raw: Any) -> str | None:
     cleaned = " ".join(str(raw or "").split())
     if not cleaned:
         return None
-    if cleaned in TARGET_COMMODITIES:
-        return cleaned
-    return COMMODITY_ALIASES.get(cleaned.lower())
+    return COMMODITY_ALIASES.get(cleaned.lower(), cleaned)
 
 
 def _parse_arrival_date(raw: Any) -> str | None:
@@ -200,15 +181,25 @@ def fetch_all_karnataka_records(api_key: str) -> tuple[list[dict[str, Any]], boo
             break
 
         all_records.extend(batch)
-        if len(batch) < PAGE_LIMIT:
+
+        try:
+            total_reported = int(payload.get("total") or 0)
+        except (TypeError, ValueError):
+            total_reported = 0
+
+        if total_reported > 0:
+            if offset + len(batch) >= total_reported:
+                break
+        elif len(batch) < PAGE_LIMIT:
             break
-        offset += PAGE_LIMIT
+
+        offset += len(batch)
 
     return all_records, True
 
 
 def normalize_records(raw_records: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Filters to KisanBhav's 16 target commodities and deduplicates by unique key."""
+    """Normalizes all Karnataka commodities and deduplicates by unique key."""
     deduped: dict[tuple[str, str, str, str], dict[str, Any]] = {}
 
     for row in raw_records:
@@ -300,7 +291,7 @@ def main() -> None:
     if not normalized:
         print(
             f"Sync Summary: fetched={len(raw_records)} Karnataka records, "
-            "matched_16_crops=0, upserted=0 (nothing to upsert)."
+            "normalized=0, upserted=0 (nothing to upsert)."
         )
         return
 
@@ -317,10 +308,10 @@ def main() -> None:
 
     print("=== KisanBhav Daily Karnataka AGMARKNET Sync Summary ===")
     print(f"Total Karnataka rows fetched : {len(raw_records)}")
-    print(f"Matched & deduplicated rows  : {len(normalized)}")
+    print(f"Normalized & deduplicated rows: {len(normalized)}")
     print(f"Unique districts covered     : {len(unique_districts)} ({', '.join(unique_districts)})")
     print(f"Unique APMCs covered         : {len(unique_markets)}")
-    print(f"Target crops synced          : {len(unique_crops)} ({', '.join(unique_crops)})")
+    print(f"All Karnataka crops synced   : {len(unique_crops)} ({', '.join(unique_crops)})")
     print(f"Rows upserted to Supabase    : {upserted_count}")
 
 

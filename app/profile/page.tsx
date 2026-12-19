@@ -16,7 +16,6 @@ import {
   Loader2,
   Mail,
   MapPin,
-  Phone,
   Sprout,
   User as UserIcon,
 } from "lucide-react";
@@ -26,11 +25,11 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { KARNATAKA_DISTRICTS } from "@/data/karnatakaLocations";
 import {
   ALL_16_COMMODITIES,
-  maskIndianPhone,
   upsertFarmerProfile,
   type FarmerProfile,
 } from "@/lib/farmer-profile";
 import { getCropDisplay } from "@/lib/i18n";
+import { fetchDistinctCommoditiesFromSupabase } from "@/lib/mandi-data";
 
 interface ProfileEditorProps {
   user: User;
@@ -68,9 +67,34 @@ function ProfileEditor({ user, initialProfile, onSaved }: ProfileEditorProps) {
       : ["Rice", "Tomato", "Copra"]
   );
 
+  const [availableCommodities, setAvailableCommodities] = useState<string[]>(
+    () =>
+      Array.from(
+        new Set([
+          ...ALL_16_COMMODITIES,
+          ...(initialProfile?.preferred_commodities ?? []),
+        ])
+      ).sort((a, b) => a.localeCompare(b))
+  );
+
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedBanner, setSavedBanner] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchDistinctCommoditiesFromSupabase().then((res) => {
+      if (!active || !res || res.commodities.length === 0) return;
+      setAvailableCommodities((prev) =>
+        Array.from(new Set([...res.commodities, ...prev])).sort((a, b) =>
+          a.localeCompare(b)
+        )
+      );
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const toggleCommodity = (commodity: string) => {
     setSavedBanner(false);
@@ -112,9 +136,10 @@ function ProfileEditor({ user, initialProfile, onSaved }: ProfileEditorProps) {
     }
   };
 
-  const phoneDisplay =
-    maskIndianPhone(user.phone || initialProfile?.phone) ||
+  const identityDisplay =
     user.email ||
+    initialProfile?.email ||
+    (user.user_metadata?.full_name as string | undefined) ||
     user.id.slice(0, 8);
 
   return (
@@ -137,8 +162,8 @@ function ProfileEditor({ user, initialProfile, onSaved }: ProfileEditorProps) {
           />
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/70 bg-amber-50 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900">
-              <Phone className="h-3 w-3 text-amber-700" />
-              <span>{phoneDisplay}</span>
+              <Mail className="h-3 w-3 text-amber-700" />
+              <span>{identityDisplay}</span>
             </span>
             <h1 className="mt-1 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
               {t.auth.profile.pageTitle}
@@ -333,7 +358,7 @@ function ProfileEditor({ user, initialProfile, onSaved }: ProfileEditorProps) {
         </div>
       </div>
 
-      {/* 16 Commodities Multi-Select */}
+      {/* Dynamic Commodities Multi-Select */}
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700 sm:text-sm">
@@ -341,15 +366,15 @@ function ProfileEditor({ user, initialProfile, onSaved }: ProfileEditorProps) {
             <span>{t.auth.profile.trackedCropsLabel}</span>
           </span>
           <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-950 tabular-nums">
-            {selectedCommodities.length} / {ALL_16_COMMODITIES.length}
+            {selectedCommodities.length} / {availableCommodities.length}
           </span>
         </div>
         <p className="text-xs font-medium text-stone-500">
           {t.auth.profile.trackedCropsHint}
         </p>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          {ALL_16_COMMODITIES.map((commodity) => {
+        <div className="grid max-h-[260px] grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-4">
+          {availableCommodities.map((commodity) => {
             const selected = selectedCommodities.includes(commodity);
             const display = getCropDisplay(commodity, locale);
             return (

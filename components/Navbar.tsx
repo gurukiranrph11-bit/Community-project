@@ -9,12 +9,10 @@ import {
   LogIn,
   LogOut,
   MapPin,
-  Phone,
   UserCheck,
 } from "lucide-react";
 import { useAuthAndSaved } from "@/components/AuthAndSavedProvider";
 import { useLanguage } from "@/components/LanguageProvider";
-import { maskIndianPhone } from "@/lib/farmer-profile";
 
 export function Navbar() {
   const pathname = usePathname();
@@ -44,9 +42,7 @@ export function Navbar() {
     }
   };
 
-  const maskedPhone = maskIndianPhone(user?.phone || farmerProfile?.phone);
   const displayIdentity =
-    maskedPhone ||
     farmerProfile?.full_name ||
     (user?.user_metadata?.full_name as string | undefined) ||
     (user?.user_metadata?.name as string | undefined) ||
@@ -99,14 +95,8 @@ export function Navbar() {
                   href="/profile"
                   className="inline-flex max-w-[180px] items-center gap-1.5 truncate rounded-full border border-amber-300/70 bg-white/85 px-2.5 py-1.5 text-xs font-bold text-slate-900 shadow-2xs backdrop-blur-md transition-colors hover:border-amber-400 hover:bg-amber-50 sm:px-3.5 sm:text-sm"
                 >
-                  {maskedPhone ? (
-                    <Phone className="h-3.5 w-3.5 shrink-0 text-amber-700" />
-                  ) : (
-                    <UserCheck className="h-3.5 w-3.5 shrink-0 text-teal-600" />
-                  )}
-                  <span className="truncate tabular-nums">
-                    {displayIdentity}
-                  </span>
+                  <UserCheck className="h-3.5 w-3.5 shrink-0 text-teal-600" />
+                  <span className="truncate">{displayIdentity}</span>
                   {farmerProfile?.daily_alerts_enabled && (
                     <span
                       aria-hidden="true"

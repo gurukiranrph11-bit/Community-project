@@ -14,10 +14,14 @@ import {
   LogIn,
   MapPin,
   Navigation,
+  RotateCcw,
   Route,
   Search,
   Trophy,
+  Volume2,
+  VolumeX,
   WifiOff,
+  X,
 } from "lucide-react";
 import { GlassShatterButton } from "@/components/GlassShatterButton";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -29,14 +33,19 @@ import {
   type KarnatakaTaluk,
 } from "@/data/karnatakaLocations";
 import {
-  reverseGeocodeNominatim,
+  resolveApmcCoordinates,
+  resolveOriginFromCoordinates,
   type OriginLocation,
 } from "@/lib/distanceEngine";
 import { formatINR } from "@/lib/i18n";
 import type { RankedMandiResult } from "@/lib/mandi-data";
+import { getSupabaseClient } from "@/lib/supabase";
 
 interface OriginDestinationPanelProps {
   origin: OriginLocation;
+  isAuthenticated: boolean;
+  gpsLocalityStatus: "idle" | "refining" | "resolved" | "saved" | "fallback";
+  supabaseDistricts?: string[];
   onOriginChange: (nextOrigin: OriginLocation) => void;
   distanceEngine: "osrm" | "haversine-fallback";
   isCalculatingDistances: boolean;
@@ -48,12 +57,18 @@ interface OriginDestinationPanelProps {
   saveStatus: "idle" | "saving" | "saved" | "guest-prompt" | "error";
   saveError: string | null;
   onSaveCalculation: () => void;
-  onSelectMarket: (market: string) => void;
+  selectedDestinationMarket: string | null;
+  onSelectDestinationMarket: (market: string | null) => void;
+  isSpeaking: boolean;
+  onToggleSpeak: () => void;
   todayIso: string;
 }
 
 export function OriginDestinationPanel({
   origin,
+  isAuthenticated,
+  gpsLocalityStatus,
+  supabaseDistricts = [],
   onOriginChange,
   distanceEngine,
   isCalculatingDistances,
@@ -65,7 +80,10 @@ export function OriginDestinationPanel({
   saveStatus,
   saveError,
   onSaveCalculation,
-  onSelectMarket,
+  selectedDestinationMarket,
+  onSelectDestinationMarket,
+  isSpeaking,
+  onToggleSpeak,
   todayIso,
 }: OriginDestinationPanelProps) {
   const { locale, t } = useLanguage();
@@ -78,16 +96,64 @@ export function OriginDestinationPanel({
   );
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [isLocatingGps, setIsLocatingGps] = useState<boolean>(false);
+  const [showGpsAuthPrompt, setShowGpsAuthPrompt] = useState<boolean>(false);
+  const [isGoogleRedirecting, setIsGoogleRedirecting] = useState<boolean>(false);
+  const [googleAuthError, setGoogleAuthError] = useState<string | null>(null);
   const [gpsStatusMessage, setGpsStatusMessage] = useState<{
     type: "error" | "info";
     text: string;
   } | null>(null);
 
+  const allDistrictOptions = useMemo(() => {
+    const normalizeAlias = (raw: string) =>
+      raw
+        .trim()
+        .toLowerCase()
+        .replace(/^bangalore$/, "bengaluru urban")
+        .replace(/^bengaluru$/, "bengaluru urban")
+        .replace(/^bangalore rural$/, "bengaluru rural")
+        .replace(/^bellary$/, "ballari")
+        .replace(/^bagalkot$/, "bagalkote")
+        .replace(/^chikkaballapur$/, "chikkaballapura")
+        .replace(/^chamarajanagar$/, "chamarajanagara")
+        .replace(/^davangere$/, "davanagere");
+
+    const knownKeys = new Set(
+      KARNATAKA_DISTRICTS.map((d) => d.nameEn.toLowerCase())
+    );
+    const extras: KarnatakaDistrict[] = [];
+    for (const distName of supabaseDistricts) {
+      const clean = distName.trim();
+      if (!clean) continue;
+      const alias = normalizeAlias(clean);
+      if (knownKeys.has(clean.toLowerCase()) || knownKeys.has(alias)) continue;
+      const coords = resolveApmcCoordinates(clean);
+      if (!coords) continue;
+      const slug = clean.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      knownKeys.add(clean.toLowerCase());
+      extras.push({
+        id: `sb-${slug}`,
+        nameEn: clean,
+        nameKn: t.districts[clean] ?? clean,
+        taluks: [
+          {
+            id: `sb-${slug}-main`,
+            nameEn: clean,
+            nameKn: t.districts[clean] ?? clean,
+            lat: coords.lat,
+            lon: coords.lon,
+          },
+        ],
+      });
+    }
+    return [...KARNATAKA_DISTRICTS, ...extras];
+  }, [supabaseDistricts, t.districts]);
+
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
   const filteredDistricts = useMemo(() => {
-    if (!normalizedQuery) return KARNATAKA_DISTRICTS;
-    return KARNATAKA_DISTRICTS.filter(
+    if (!normalizedQuery) return allDistrictOptions;
+    return allDistrictOptions.filter(
       (d) =>
         d.nameEn.toLowerCase().includes(normalizedQuery) ||
         d.nameKn.includes(normalizedQuery) ||
@@ -97,7 +163,7 @@ export function OriginDestinationPanel({
             tk.nameKn.includes(normalizedQuery)
         )
     );
-  }, [normalizedQuery]);
+  }, [allDistrictOptions, normalizedQuery]);
 
   const matchingQuickTaluks = useMemo(() => {
     if (!normalizedQuery) return [];
@@ -105,7 +171,7 @@ export function OriginDestinationPanel({
       district: KarnatakaDistrict;
       taluk: KarnatakaTaluk;
     }> = [];
-    for (const d of KARNATAKA_DISTRICTS) {
+    for (const d of allDistrictOptions) {
       const districtHit =
         d.nameEn.toLowerCase().includes(normalizedQuery) ||
         d.nameKn.includes(normalizedQuery);
@@ -120,24 +186,24 @@ export function OriginDestinationPanel({
       }
     }
     return matches.slice(0, 6);
-  }, [normalizedQuery]);
+  }, [allDistrictOptions, normalizedQuery]);
 
   const derivedDistrict = useMemo(
     () =>
-      origin.source === "manual" && origin.districtEn
-        ? KARNATAKA_DISTRICTS.find(
+      origin.districtEn
+        ? allDistrictOptions.find(
             (d) => d.nameEn.toLowerCase() === origin.districtEn?.toLowerCase()
           )
         : undefined,
-    [origin.source, origin.districtEn]
+    [allDistrictOptions, origin.districtEn]
   );
 
   const activeDistrict = useMemo(
     () =>
       derivedDistrict ??
-      KARNATAKA_DISTRICTS.find((d) => d.id === selectedDistrictId) ??
+      allDistrictOptions.find((d) => d.id === selectedDistrictId) ??
       DEFAULT_ORIGIN_DISTRICT,
-    [derivedDistrict, selectedDistrictId]
+    [allDistrictOptions, derivedDistrict, selectedDistrictId]
   );
 
   const activeTalukId = useMemo(() => {
@@ -172,7 +238,7 @@ export function OriginDestinationPanel({
 
   const handleDistrictSelect = (districtId: string) => {
     const district =
-      KARNATAKA_DISTRICTS.find((d) => d.id === districtId) ??
+      allDistrictOptions.find((d) => d.id === districtId) ??
       DEFAULT_ORIGIN_DISTRICT;
     const firstTaluk = district.taluks[0];
     if (firstTaluk) {
@@ -189,8 +255,59 @@ export function OriginDestinationPanel({
     }
   };
 
-  const handleUseCurrentLocation = () => {
+  const handleGoogleSignInFromGps = async () => {
+    setGoogleAuthError(null);
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setGoogleAuthError(t.auth.missingSupabaseError);
+      return;
+    }
+
+    setIsGoogleRedirecting(true);
+    try {
+      if (typeof window !== "undefined") {
+        window.sessionStorage.removeItem("kisanbhav_demo_mode");
+      }
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo:
+            typeof window !== "undefined"
+              ? `${window.location.origin}/`
+              : undefined,
+        },
+      });
+      if (error) {
+        setGoogleAuthError(error.message);
+        setIsGoogleRedirecting(false);
+      }
+    } catch (err) {
+      setGoogleAuthError(
+        err instanceof Error ? err.message : "Google sign-in failed."
+      );
+      setIsGoogleRedirecting(false);
+    }
+  };
+
+  const handleUseCurrentLocation = async () => {
     setGpsStatusMessage(null);
+    setGoogleAuthError(null);
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setShowGpsAuthPrompt(true);
+      return;
+    }
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user || !isAuthenticated) {
+      setShowGpsAuthPrompt(true);
+      return;
+    }
 
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setGpsStatusMessage({
@@ -203,40 +320,13 @@ export function OriginDestinationPanel({
     setIsLocatingGps(true);
 
     navigator.geolocation.getCurrentPosition(
-      async (position) => {
+      (position) => {
         const lat = position.coords.latitude;
         const lon = position.coords.longitude;
-        const coordsLabel = `${lat.toFixed(4)}° N, ${lon.toFixed(4)}° E`;
-
-        const geocoded = await reverseGeocodeNominatim(lat, lon, locale);
+        const resolved = resolveOriginFromCoordinates(lat, lon);
         setIsLocatingGps(false);
-
-        if (geocoded) {
-          const fullLabel = geocoded.districtName
-            ? `${geocoded.placeName}, ${geocoded.districtName}`
-            : geocoded.placeName;
-          onOriginChange({
-            labelEn: fullLabel,
-            labelKn: fullLabel,
-            districtEn: geocoded.districtName,
-            districtKn: geocoded.districtName,
-            lat,
-            lon,
-            source: "gps",
-          });
-        } else {
-          setGpsStatusMessage({
-            type: "info",
-            text: t.routing.gpsOfflineGeocodeNote,
-          });
-          onOriginChange({
-            labelEn: coordsLabel,
-            labelKn: coordsLabel,
-            lat,
-            lon,
-            source: "gps",
-          });
-        }
+        setGpsStatusMessage(null);
+        onOriginChange(resolved);
       },
       (err) => {
         setIsLocatingGps(false);
@@ -249,16 +339,32 @@ export function OriginDestinationPanel({
         setGpsStatusMessage({ type: "error", text });
       },
       {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 60000,
+        enableHighAccuracy: false,
+        timeout: 3000,
+        maximumAge: 600000,
       }
     );
   };
 
-  const bestMandi = rankedMandis[0] ?? null;
-  const runnerUps = rankedMandis.slice(1, 3);
-  const isBestToday = Boolean(todayIso && bestMandi && bestMandi.arrivalDate === todayIso);
+  const optimalMandi = rankedMandis[0] ?? null;
+  const activeDestination =
+    (selectedDestinationMarket
+      ? rankedMandis.find((m) => m.market === selectedDestinationMarket)
+      : null) ?? optimalMandi;
+  const isAutoSelected = Boolean(
+    optimalMandi &&
+      activeDestination &&
+      (!selectedDestinationMarket ||
+        activeDestination.market === optimalMandi.market)
+  );
+  const topThreeMandis = rankedMandis.slice(0, 3);
+  const diffFromOptimal =
+    optimalMandi && activeDestination
+      ? Math.max(0, optimalMandi.totalNet - activeDestination.totalNet)
+      : 0;
+  const isDestToday = Boolean(
+    todayIso && activeDestination && activeDestination.arrivalDate === todayIso
+  );
 
   return (
     <div className="mb-8 grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
@@ -322,8 +428,110 @@ export function OriginDestinationPanel({
             )}
           </GlassShatterButton>
 
-          {/* GPS / Offline Status Alert */}
-          {gpsStatusMessage && (
+          {/* Google Sign-In Required Modal Gate for GPS */}
+          <AnimatePresence>
+            {showGpsAuthPrompt && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center p-4"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="gps-auth-modal-title"
+              >
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={() => setShowGpsAuthPrompt(false)}
+                  className="fixed inset-0 bg-slate-950/45 backdrop-blur-xs"
+                />
+
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.94, y: 12 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                  transition={{ type: "spring", stiffness: 360, damping: 28 }}
+                  className="relative z-10 w-full max-w-md overflow-hidden rounded-3xl border-2 border-amber-300/85 bg-[#FFFDF8] p-6 text-slate-900 shadow-[0_28px_70px_rgba(17,24,39,0.28)] sm:p-7"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setShowGpsAuthPrompt(false)}
+                    aria-label="Close sign-in prompt"
+                    className="absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-stone-200 bg-white text-stone-600 transition-colors hover:bg-amber-50 hover:text-amber-900"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+
+                  <div className="flex flex-col items-center text-center">
+                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-300 bg-gradient-to-br from-amber-100 to-orange-100 text-amber-800 shadow-sm">
+                      <LocateFixed className="h-7 w-7" />
+                    </div>
+
+                    <h3
+                      id="gps-auth-modal-title"
+                      className="mt-4 text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl"
+                    >
+                      {t.routing.gpsSignInRequiredTitle}
+                    </h3>
+
+                    <p className="mt-2 text-xs font-medium leading-relaxed text-stone-700 sm:text-sm">
+                      {t.routing.gpsSignInRequiredBody}
+                    </p>
+                    <p className="mt-1 text-[11px] font-semibold text-stone-500">
+                      {locale === "kn"
+                        ? "Please sign in with Google to detect and save your location."
+                        : "ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಪತ್ತೆಹಚ್ಚಲು ಮತ್ತು ಉಳಿಸಲು ದಯವಿಟ್ಟು Google ನೊಂದಿಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ."}
+                    </p>
+                  </div>
+
+                  {googleAuthError && (
+                    <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">
+                      {googleAuthError}
+                    </p>
+                  )}
+
+                  <div className="mt-5 space-y-2.5">
+                    <GlassShatterButton
+                      type="button"
+                      disabled={isGoogleRedirecting}
+                      onClick={handleGoogleSignInFromGps}
+                      className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border-2 border-amber-300/80 bg-white px-5 py-3.5 text-xs font-extrabold text-slate-950 shadow-md transition-transform hover:scale-[1.01] hover:bg-amber-50/70 disabled:cursor-not-allowed disabled:opacity-65 sm:text-sm"
+                    >
+                      {isGoogleRedirecting ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-amber-700" />
+                      ) : (
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 24 24"
+                          className="h-4 w-4 shrink-0"
+                        >
+                          <path
+                            fill="#4285F4"
+                            d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                          />
+                          <path
+                            fill="#34A853"
+                            d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.09.73-2.48 1.16-4.22 1.16-3.24 0-5.98-2.19-6.96-5.13H1.04v3.14C3.05 21.14 7.21 24 12 24Z"
+                          />
+                          <path
+                            fill="#FBBC05"
+                            d="M5.04 14.02A7.18 7.18 0 0 1 4.66 12c0-.7.13-1.38.38-2.02V6.84H1.04A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.04 5.16l4-3.14Z"
+                          />
+                          <path
+                            fill="#EA4335"
+                            d="M12 4.75c1.8 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.86 1.04 6.84l4 3.14C6.02 6.94 8.76 4.75 12 4.75Z"
+                          />
+                        </svg>
+                      )}
+                      <span>{t.routing.gpsGoogleSignInCta}</span>
+                    </GlassShatterButton>
+                  </div>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>
+
+          {/* GPS / Nominatim Status Alert */}
+          {gpsStatusMessage ? (
             <div
               role="alert"
               className={`flex items-start gap-2 rounded-2xl border px-3.5 py-2.5 text-xs font-semibold ${
@@ -335,7 +543,22 @@ export function OriginDestinationPanel({
               <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>{gpsStatusMessage.text}</span>
             </div>
-          )}
+          ) : origin.source === "gps" && gpsLocalityStatus === "refining" ? (
+            <div className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50/90 px-3.5 py-2 text-xs font-semibold text-amber-900">
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-amber-700" />
+              <span>{t.routing.gpsRefiningNote}</span>
+            </div>
+          ) : origin.source === "gps" && gpsLocalityStatus === "resolved" ? (
+            <div className="flex items-center gap-2 rounded-2xl border border-teal-200 bg-teal-50/90 px-3.5 py-2 text-xs font-semibold text-teal-900">
+              <Navigation className="h-3.5 w-3.5 shrink-0 text-teal-700" />
+              <span>{t.routing.gpsNominatimSuccessNote}</span>
+            </div>
+          ) : origin.source === "gps" && gpsLocalityStatus === "saved" ? (
+            <div className="flex items-center gap-2 rounded-2xl border border-teal-200 bg-teal-50/90 px-3.5 py-2 text-xs font-semibold text-teal-900">
+              <Navigation className="h-3.5 w-3.5 shrink-0 text-teal-700" />
+              <span>{t.routing.gpsSavedInProfileNote}</span>
+            </div>
+          ) : null}
 
           {/* Searchable Bilingual District -> Taluk Manual Selector */}
           <div className="space-y-2.5 border-t border-stone-200/80 pt-3">
@@ -392,10 +615,10 @@ export function OriginDestinationPanel({
                 >
                   {(filteredDistricts.length > 0
                     ? filteredDistricts
-                    : KARNATAKA_DISTRICTS
+                    : allDistrictOptions
                   ).map((d) => (
                     <option key={d.id} value={d.id}>
-                      {locale === "kn" ? `${d.nameKn} (${d.nameEn})` : d.nameEn}
+                      {locale === "kn" ? d.nameKn : d.nameEn}
                     </option>
                   ))}
                 </select>
@@ -416,7 +639,7 @@ export function OriginDestinationPanel({
                 >
                   {activeDistrict.taluks.map((tk) => (
                     <option key={tk.id} value={tk.id}>
-                      {locale === "kn" ? `${tk.nameKn} (${tk.nameEn})` : tk.nameEn}
+                      {locale === "kn" ? tk.nameKn : tk.nameEn}
                     </option>
                   ))}
                 </select>
@@ -454,10 +677,10 @@ export function OriginDestinationPanel({
         transition={{ duration: 0.45, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
         className="flex flex-col justify-between rounded-3xl border-2 border-amber-400 bg-gradient-to-br from-amber-50 via-[#FFFDF7] to-teal-50/75 p-5 text-slate-900 shadow-xl sm:p-6 lg:col-span-7"
       >
-        {bestMandi ? (
+        {activeDestination ? (
           <AnimatePresence mode="wait">
             <motion.div
-              key={`${bestMandi.market}-${bestMandi.distanceKm}-${bestMandi.totalNet}`}
+              key={`${activeDestination.market}-${activeDestination.distanceKm}-${activeDestination.totalNet}`}
               initial={{ opacity: 0.5, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0.5, y: -6 }}
@@ -469,15 +692,42 @@ export function OriginDestinationPanel({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-400 px-3.5 py-1 text-xs font-extrabold text-slate-950 shadow-sm">
                     <Trophy className="h-3.5 w-3.5" />
-                    <span>{t.routing.toBadge}</span>
+                    <span>
+                      {isAutoSelected
+                        ? t.routing.toBadge
+                        : t.routing.rankSelectedBadge(activeDestination.rank)}
+                    </span>
                   </span>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-teal-500/30 bg-teal-500/15 px-3 py-1 text-[11px] font-extrabold text-teal-900">
-                      <Lock className="h-3 w-3" />
-                      <span>{t.routing.autoLockedTag}</span>
-                    </span>
-                    {extraGain.amount > 0 && (
+                    {isAutoSelected ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-teal-500/30 bg-teal-500/15 px-3 py-1 text-[11px] font-extrabold text-teal-900">
+                        <Lock className="h-3 w-3" />
+                        <span>{t.routing.autoLockedTag}</span>
+                      </span>
+                    ) : (
+                      <>
+                        {optimalMandi && diffFromOptimal > 0 && (
+                          <span className="inline-flex items-center rounded-full border border-amber-300 bg-white px-3 py-1 text-[11px] font-extrabold text-amber-900 tabular-nums shadow-2xs">
+                            {t.routing.diffVsBestLabel(
+                              formatINR(diffFromOptimal),
+                              t.markets[optimalMandi.market] ??
+                                optimalMandi.market
+                            )}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onSelectDestinationMarket(null)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-amber-400 bg-white px-3 py-1 text-[11px] font-extrabold text-amber-950 shadow-2xs transition-colors hover:bg-amber-100"
+                        >
+                          <RotateCcw className="h-3 w-3 text-amber-700" />
+                          <span>{t.routing.resetToOptimalButton}</span>
+                        </button>
+                      </>
+                    )}
+
+                    {extraGain.amount > 0 && isAutoSelected && (
                       <span className="inline-flex items-center rounded-full border border-amber-300 bg-white px-3 py-1 text-[11px] font-extrabold text-amber-900 tabular-nums shadow-2xs">
                         {t.calculator.extraProfitCallout(
                           formatINR(extraGain.amount)
@@ -487,7 +737,7 @@ export function OriginDestinationPanel({
                   </div>
                 </div>
 
-                {/* Route Header: Origin -> #1 Destination */}
+                {/* Route Header: Origin -> Destination */}
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
                   <div>
                     <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-stone-600">
@@ -496,27 +746,30 @@ export function OriginDestinationPanel({
                       </span>
                       <ArrowRight className="h-3.5 w-3.5 text-amber-600" />
                       <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-950 tabular-nums">
-                        {bestMandi.distanceKm} {t.results.kmUnit}
+                        {activeDestination.distanceKm} {t.results.kmUnit}
                       </span>
-                      {bestMandi.isCustomDistance && (
+                      {activeDestination.isCustomDistance && (
                         <span className="rounded-full border border-amber-300 bg-white px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
                           {t.routing.customDistanceBadge}
                         </span>
                       )}
                       <span
                         className={`rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold ${
-                          isBestToday
+                          isDestToday
                             ? "border-emerald-300 bg-emerald-50 text-emerald-800"
                             : "border-amber-300 bg-amber-50 text-amber-900"
                         }`}
                       >
-                        {isBestToday
+                        {isDestToday
                           ? t.results.updatedTodayBadge
-                          : t.results.ratesAsOfBadge(bestMandi.arrivalDate)}
+                          : t.results.ratesAsOfBadge(
+                              activeDestination.arrivalDate
+                            )}
                       </span>
                     </div>
                     <h3 className="mt-1 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
-                      {t.markets[bestMandi.market] ?? bestMandi.market}
+                      {t.markets[activeDestination.market] ??
+                        activeDestination.market}
                     </h3>
                   </div>
 
@@ -527,10 +780,10 @@ export function OriginDestinationPanel({
                       {t.controls.qtlUnit})
                     </span>
                     <span className="block text-2xl font-black text-amber-700 tabular-nums sm:text-3xl">
-                      {formatINR(bestMandi.totalNet)}
+                      {formatINR(activeDestination.totalNet)}
                     </span>
                     <span className="block text-xs font-extrabold text-teal-700 tabular-nums">
-                      {formatINR(bestMandi.netPerQtl)}
+                      {formatINR(activeDestination.netPerQtl)}
                       {t.results.perQtlUnit}
                     </span>
                   </div>
@@ -543,10 +796,10 @@ export function OriginDestinationPanel({
                       {t.routing.grossRevenueLabel}
                     </p>
                     <p className="mt-0.5 text-sm font-extrabold text-slate-900">
-                      {formatINR(bestMandi.grossRevenue)}
+                      {formatINR(activeDestination.grossRevenue)}
                     </p>
                     <p className="text-[10px] font-medium text-stone-500">
-                      {formatINR(bestMandi.modalPrice)} × {quantityQtl}
+                      {formatINR(activeDestination.modalPrice)} × {quantityQtl}
                     </p>
                   </div>
 
@@ -555,10 +808,11 @@ export function OriginDestinationPanel({
                       {t.routing.transportDeductionLabel}
                     </p>
                     <p className="mt-0.5 text-sm font-extrabold text-amber-800">
-                      -{formatINR(bestMandi.transportTotal)}
+                      -{formatINR(activeDestination.transportTotal)}
                     </p>
                     <p className="text-[10px] font-medium text-amber-900/70">
-                      {bestMandi.distanceKm} km × ₹{ratePerKm}
+                      {activeDestination.distanceKm} {t.results.kmUnit} × ₹
+                      {ratePerKm}
                     </p>
                   </div>
 
@@ -567,7 +821,7 @@ export function OriginDestinationPanel({
                       {t.routing.hamaliDeductionLabel}
                     </p>
                     <p className="mt-0.5 text-sm font-extrabold text-amber-800">
-                      -{formatINR(bestMandi.hamaliTotal)}
+                      -{formatINR(activeDestination.hamaliTotal)}
                     </p>
                     <p className="text-[10px] font-medium text-amber-900/70">
                       {quantityQtl} × ₹{hamaliPerQtl}
@@ -579,36 +833,57 @@ export function OriginDestinationPanel({
                       {t.results.netProfitShort}
                     </p>
                     <p className="mt-0.5 text-sm font-black text-teal-800">
-                      {formatINR(bestMandi.totalNet)}
+                      {formatINR(activeDestination.totalNet)}
                     </p>
                     <p className="text-[10px] font-bold text-teal-700">
-                      {formatINR(bestMandi.netPerQtl)}
+                      {formatINR(activeDestination.netPerQtl)}
                       {t.results.perQtlUnit}
                     </p>
                   </div>
                 </div>
               </div>
 
-              {/* Save Action + #2 & #3 Runner-Up Markets */}
+              {/* Save Action + Interactive Top 3 Mandis (#1, #2, #3 clickable to inspect) */}
               <div className="space-y-3 border-t border-amber-200/80 pt-3.5">
-                {runnerUps.length > 0 && (
+                {topThreeMandis.length > 0 && (
                   <div>
                     <p className="mb-2 text-[11px] font-extrabold uppercase tracking-wide text-stone-600">
                       {t.routing.runnerUpsTitle}
                     </p>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {runnerUps.map((mandi) => {
-                        const diff = bestMandi.totalNet - mandi.totalNet;
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {topThreeMandis.map((mandi) => {
+                        const isCardActive =
+                          mandi.market === activeDestination.market;
+                        const isBest =
+                          optimalMandi && mandi.market === optimalMandi.market;
+                        const diffFromBest = optimalMandi
+                          ? optimalMandi.totalNet - mandi.totalNet
+                          : 0;
                         return (
                           <button
                             key={mandi.market}
                             type="button"
-                            onClick={() => onSelectMarket(mandi.market)}
-                            className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white/90 px-3 py-2 text-left transition-colors hover:border-amber-300 hover:bg-amber-50/60"
+                            aria-pressed={isCardActive}
+                            onClick={() =>
+                              onSelectDestinationMarket(
+                                isBest ? null : mandi.market
+                              )
+                            }
+                            className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-all ${
+                              isCardActive
+                                ? "border-2 border-amber-500 bg-amber-50/90 ring-2 ring-amber-400/35 shadow-sm"
+                                : "border border-stone-200 bg-white/90 hover:border-amber-300 hover:bg-amber-50/60"
+                            }`}
                           >
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
-                                <span className="rounded-full bg-stone-200 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-800">
+                                <span
+                                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                                    isCardActive
+                                      ? "bg-amber-500 text-slate-950"
+                                      : "bg-stone-200 text-slate-800"
+                                  }`}
+                                >
                                   #{mandi.rank}
                                 </span>
                                 <span className="truncate text-xs font-bold text-slate-900">
@@ -625,9 +900,15 @@ export function OriginDestinationPanel({
                               <p className="text-xs font-extrabold text-teal-800">
                                 {formatINR(mandi.totalNet)}
                               </p>
-                              {diff > 0 && (
+                              {diffFromBest > 0 ? (
                                 <p className="text-[10px] font-bold text-amber-700">
-                                  -{formatINR(diff)}
+                                  -{formatINR(diffFromBest)}
+                                </p>
+                              ) : (
+                                <p className="text-[10px] font-extrabold text-emerald-700">
+                                  {isCardActive
+                                    ? t.controls.activeBadge
+                                    : t.results.bestChoiceTag}
                                 </p>
                               )}
                             </div>
@@ -639,6 +920,29 @@ export function OriginDestinationPanel({
                 )}
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <GlassShatterButton
+                    type="button"
+                    onClick={onToggleSpeak}
+                    aria-pressed={isSpeaking}
+                    className={`inline-flex cursor-pointer items-center gap-2 rounded-2xl px-4 py-2 text-xs font-extrabold shadow-sm transition-transform hover:scale-[1.02] sm:text-sm ${
+                      isSpeaking
+                        ? "border-2 border-amber-500 bg-amber-100 text-amber-950"
+                        : "border-2 border-amber-300/80 bg-white/95 text-slate-900 hover:bg-amber-50"
+                    }`}
+                  >
+                    {isSpeaking ? (
+                      <>
+                        <VolumeX className="h-4 w-4 text-amber-700" />
+                        <span>{t.routing.stopListeningButton}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="h-4 w-4 text-amber-700" />
+                        <span>{t.routing.listenButton}</span>
+                      </>
+                    )}
+                  </GlassShatterButton>
+
                   <GlassShatterButton
                     type="button"
                     disabled={saveStatus === "saving"}

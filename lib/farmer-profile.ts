@@ -25,6 +25,11 @@ export interface FarmerProfile {
   email: string | null;
   full_name: string | null;
   preferred_district: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  district?: string | null;
+  taluk?: string | null;
+  locality?: string | null;
   preferred_commodities: string[];
   daily_alerts_enabled: boolean;
   preferred_language: "kn" | "en";
@@ -37,20 +42,14 @@ export interface FarmerProfileUpsertInput {
   email?: string | null;
   full_name?: string | null;
   preferred_district?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  district?: string | null;
+  taluk?: string | null;
+  locality?: string | null;
   preferred_commodities: string[];
   daily_alerts_enabled: boolean;
   preferred_language: "kn" | "en";
-}
-
-/**
- * Formats an Indian phone number as `+91 ••••• 4642` for navbar/profile display.
- */
-export function maskIndianPhone(rawPhone?: string | null): string {
-  if (!rawPhone) return "";
-  const digits = rawPhone.replace(/\D/g, "");
-  if (digits.length < 4) return rawPhone;
-  const last4 = digits.slice(-4);
-  return `+91 ••••• ${last4}`;
 }
 
 export async function fetchFarmerProfile(
@@ -80,7 +79,7 @@ export async function upsertFarmerProfile(
     return { data: null, error: "Supabase is not configured." };
   }
 
-  const payload = {
+  const basePayload: Record<string, unknown> = {
     id: input.id,
     phone: input.phone?.trim() || null,
     email: input.email?.trim() || null,
@@ -92,13 +91,51 @@ export async function upsertFarmerProfile(
     updated_at: new Date().toISOString(),
   };
 
+  const fullPayload: Record<string, unknown> = { ...basePayload };
+  if (typeof input.latitude === "number" && Number.isFinite(input.latitude)) {
+    fullPayload.latitude = input.latitude;
+  }
+  if (typeof input.longitude === "number" && Number.isFinite(input.longitude)) {
+    fullPayload.longitude = input.longitude;
+  }
+  if (input.district !== undefined) {
+    fullPayload.district = input.district?.trim() || null;
+  }
+  if (input.taluk !== undefined) {
+    fullPayload.taluk = input.taluk?.trim() || null;
+  }
+  if (input.locality !== undefined) {
+    fullPayload.locality = input.locality?.trim() || null;
+  }
+
   const { data, error } = await supabase
     .from("farmer_profiles")
-    .upsert(payload, { onConflict: "id" })
+    .upsert(fullPayload, { onConflict: "id" })
     .select("*")
     .single();
 
   if (error) {
+    const msg = error.message.toLowerCase();
+    const isMissingLocationColumn =
+      msg.includes("latitude") ||
+      msg.includes("longitude") ||
+      msg.includes("locality") ||
+      msg.includes("district") ||
+      msg.includes("taluk") ||
+      msg.includes("schema cache");
+
+    if (isMissingLocationColumn) {
+      const retry = await supabase
+        .from("farmer_profiles")
+        .upsert(basePayload, { onConflict: "id" })
+        .select("*")
+        .single();
+      if (!retry.error) {
+        return { data: retry.data as FarmerProfile, error: null };
+      }
+      return { data: null, error: retry.error.message };
+    }
+
     return { data: null, error: error.message };
   }
 
