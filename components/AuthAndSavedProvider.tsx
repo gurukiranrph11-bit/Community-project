@@ -13,6 +13,7 @@ import {
 import type { User } from "@supabase/supabase-js";
 import {
   fetchFarmerProfile,
+  upsertFarmerProfile,
   type FarmerProfile,
 } from "@/lib/farmer-profile";
 import {
@@ -93,13 +94,63 @@ export function AuthAndSavedProvider({ children }: { children: ReactNode }) {
       setIsLoadingSaved(true);
       setIsLoadingProfile(true);
       try {
-        const [list, profile] = await Promise.all([
+        const [list, fetchedProfile] = await Promise.all([
           fetchSavedCalculations(currentUser.id),
           fetchFarmerProfile(currentUser.id),
         ]);
+
+        let resolvedProfile = fetchedProfile;
+        const googleName =
+          (typeof currentUser.user_metadata?.full_name === "string" &&
+            currentUser.user_metadata.full_name.trim()) ||
+          (typeof currentUser.user_metadata?.name === "string" &&
+            currentUser.user_metadata.name.trim()) ||
+          null;
+        const userEmail = currentUser.email?.trim() || null;
+
+        const needsProfileUpsert =
+          !fetchedProfile ||
+          (Boolean(userEmail) && fetchedProfile.email !== userEmail) ||
+          (Boolean(googleName) && !fetchedProfile.full_name);
+
+        if (needsProfileUpsert) {
+          const defaultCrop =
+            fetchedProfile?.preferred_crop ||
+            fetchedProfile?.preferred_commodities?.[0] ||
+            list[0]?.commodity ||
+            "Rice";
+
+          const { data: upserted } = await upsertFarmerProfile({
+            id: currentUser.id,
+            phone: fetchedProfile?.phone ?? currentUser.phone ?? null,
+            email: userEmail ?? fetchedProfile?.email ?? null,
+            full_name: fetchedProfile?.full_name || googleName || null,
+            preferred_district: fetchedProfile?.preferred_district ?? null,
+            preferred_crop: defaultCrop,
+            preferred_commodities:
+              fetchedProfile?.preferred_commodities &&
+              fetchedProfile.preferred_commodities.length > 0
+                ? fetchedProfile.preferred_commodities
+                : [defaultCrop],
+            daily_email_alerts:
+              fetchedProfile?.daily_email_alerts ??
+              fetchedProfile?.daily_alerts_enabled ??
+              true,
+            daily_alerts_enabled:
+              fetchedProfile?.daily_alerts_enabled ??
+              fetchedProfile?.daily_email_alerts ??
+              true,
+            preferred_language: fetchedProfile?.preferred_language ?? "kn",
+          });
+
+          if (upserted) {
+            resolvedProfile = upserted;
+          }
+        }
+
         if (active) {
           setSavedCalculations(list);
-          setFarmerProfile(profile);
+          setFarmerProfile(resolvedProfile);
         }
       } finally {
         if (active) {

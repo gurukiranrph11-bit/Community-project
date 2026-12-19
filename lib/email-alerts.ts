@@ -1,0 +1,863 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { Resend } from "resend";
+import { KARNATAKA_DISTRICTS } from "@/data/karnatakaLocations";
+import { computeFallbackDistances } from "@/lib/distanceEngine";
+import { formatArrivalDate, formatINR, getCropDisplay, getTranslations } from "@/lib/i18n";
+import {
+  DEFAULT_HAMALI_PER_QTL,
+  DEFAULT_QUANTITY_QTL,
+  DEFAULT_RATE_PER_KM,
+  normalizeMandiRow,
+  rankMandisByNetProfit,
+  type MandiPriceRow,
+  type RankedMandiResult,
+} from "@/lib/mandi-data";
+
+export type AlertDeliveryChannel = "email" | "sms" | "whatsapp";
+
+export interface AlertRecipientProfile {
+  id: string;
+  email: string | null;
+  full_name: string | null;
+  preferred_district: string | null;
+  preferred_crop?: string | null;
+  preferred_commodities?: string[] | null;
+  daily_email_alerts?: boolean | null;
+  daily_alerts_enabled?: boolean | null;
+  preferred_language?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  district?: string | null;
+  taluk?: string | null;
+  locality?: string | null;
+}
+
+export interface DailyAlertErrorItem {
+  farmerId: string;
+  email?: string;
+  reason: string;
+}
+
+export interface DailyAlertsRunSummary {
+  sent: number;
+  skipped: number;
+  errors: DailyAlertErrorItem[];
+  arrivalDate: string | null;
+}
+
+export interface TestAlertOverrides {
+  crop?: string;
+  variety?: string;
+  quantityQtl?: number;
+  ratePerKm?: number;
+  hamaliPerQtl?: number;
+  originDistrictEn?: string;
+  originDistrictKn?: string;
+  originLabel?: string;
+  originLat?: number;
+  originLon?: number;
+}
+
+const DEFAULT_APP_URL = "https://kishanbhav.vercel.app/";
+const DEFAULT_FROM_EMAIL = "KisanBhav <onboarding@resend.dev>";
+
+function getSupabaseServerConfig(): {
+  url: string;
+  serviceRoleKey: string;
+  anonKey: string;
+} {
+  const url =
+    process.env.SUPABASE_URL?.trim() ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
+    "https://dizvrwjwlvviuxuwbkyp.supabase.co";
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || "";
+  const anonKey =
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ||
+    "sb_publishable_w-m-9irllAzYvUukj6Pi-g_ONwDtfNe";
+  return { url, serviceRoleKey, anonKey };
+}
+
+export function createSupabaseUserScopedClient(accessToken: string): SupabaseClient {
+  const { url, anonKey } = getSupabaseServerConfig();
+  return createClient(url, anonKey, {
+    global: {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    },
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+}
+
+export function createSupabaseAdminClient(): SupabaseClient {
+  const { url, serviceRoleKey } = getSupabaseServerConfig();
+  if (!url || !serviceRoleKey) {
+    throw new Error(
+      "Missing SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) or SUPABASE_SERVICE_ROLE_KEY."
+    );
+  }
+  return createClient(url, serviceRoleKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+}
+
+export function createSupabaseAuthVerifierClient(): SupabaseClient {
+  const { url, serviceRoleKey, anonKey } = getSupabaseServerConfig();
+  const key = serviceRoleKey || anonKey;
+  if (!url || !key) {
+    throw new Error("Missing Supabase URL or API key for auth verification.");
+  }
+  return createClient(url, key, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+}
+
+function getResendConfig(): { apiKey: string; fromEmail: string; appUrl: string } {
+  const apiKey = process.env.RESEND_API_KEY?.trim() || "";
+  const fromEmail =
+    process.env.EMAIL_FROM?.trim() ||
+    process.env.RESEND_FROM_EMAIL?.trim() ||
+    DEFAULT_FROM_EMAIL;
+  const appUrl =
+    process.env.NEXT_PUBLIC_APP_URL?.trim() || DEFAULT_APP_URL;
+  return { apiKey, fromEmail, appUrl };
+}
+
+function subtractDaysIso(isoDate: string, days: number): string {
+  const parsed = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  parsed.setUTCDate(parsed.getUTCDate() - days);
+  return parsed.toISOString().slice(0, 10);
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+async function fetchLatestPublishedArrivalDate(
+  admin: SupabaseClient
+): Promise<string | null> {
+  const { data, error } = await admin
+    .from("mandi_prices")
+    .select("arrival_date")
+    .order("arrival_date", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error || !data?.arrival_date) return null;
+  return String(data.arrival_date);
+}
+
+async function fetchRecentMandiRows(
+  admin: SupabaseClient,
+  latestArrivalDate: string
+): Promise<MandiPriceRow[]> {
+  const cutoffIso = subtractDaysIso(latestArrivalDate, 10);
+  const pageSize = 1000;
+  let offset = 0;
+  const rows: MandiPriceRow[] = [];
+
+  while (true) {
+    const { data, error } = await admin
+      .from("mandi_prices")
+      .select(
+        "arrival_date, district, market, commodity, variety, min_price, max_price, modal_price"
+      )
+      .gte("arrival_date", cutoffIso)
+      .lte("arrival_date", latestArrivalDate)
+      .order("arrival_date", { ascending: false })
+      .range(offset, offset + pageSize - 1);
+
+    if (error) {
+      throw new Error(`Failed loading mandi_prices: ${error.message}`);
+    }
+
+    if (!data || data.length === 0) break;
+
+    for (const raw of data as Record<string, unknown>[]) {
+      const normalized = normalizeMandiRow(raw);
+      if (normalized) rows.push(normalized);
+    }
+
+    if (data.length < pageSize) break;
+    offset += pageSize;
+  }
+
+  return rows;
+}
+
+async function fetchMandiDistanceContext(admin: SupabaseClient): Promise<{
+  supabaseDistances: Record<string, number>;
+  marketDistricts: Record<string, string>;
+  dynamicCoords: Record<string, { lat: number; lon: number }>;
+}> {
+  const { data } = await admin
+    .from("mandi_distances")
+    .select("market, district, distance_from_mandya_km, latitude, longitude");
+
+  const supabaseDistances: Record<string, number> = {};
+  const marketDistricts: Record<string, string> = {};
+  const dynamicCoords: Record<string, { lat: number; lon: number }> = {};
+
+  for (const raw of (data ?? []) as Record<string, unknown>[]) {
+    const market = typeof raw.market === "string" ? raw.market.trim() : "";
+    if (!market) continue;
+
+    if (typeof raw.district === "string" && raw.district.trim()) {
+      marketDistricts[market] = raw.district.trim();
+    }
+    if (
+      typeof raw.distance_from_mandya_km === "number" &&
+      Number.isFinite(raw.distance_from_mandya_km)
+    ) {
+      supabaseDistances[market] = raw.distance_from_mandya_km;
+    }
+    if (
+      typeof raw.latitude === "number" &&
+      Number.isFinite(raw.latitude) &&
+      typeof raw.longitude === "number" &&
+      Number.isFinite(raw.longitude)
+    ) {
+      dynamicCoords[market] = { lat: raw.latitude, lon: raw.longitude };
+    }
+  }
+
+  return { supabaseDistances, marketDistricts, dynamicCoords };
+}
+
+function resolveFarmerOrigin(
+  profile: AlertRecipientProfile | null,
+  overrides?: TestAlertOverrides
+): {
+  lat: number;
+  lon: number;
+  districtEn: string;
+  districtKn: string;
+  label: string;
+} {
+  if (
+    typeof overrides?.originLat === "number" &&
+    Number.isFinite(overrides.originLat) &&
+    typeof overrides?.originLon === "number" &&
+    Number.isFinite(overrides.originLon)
+  ) {
+    return {
+      lat: overrides.originLat,
+      lon: overrides.originLon,
+      districtEn: overrides.originDistrictEn || "Karnataka",
+      districtKn: overrides.originDistrictKn || "ಕರ್ನಾಟಕ",
+      label:
+        overrides.originLabel ||
+        overrides.originDistrictEn ||
+        "Karnataka",
+    };
+  }
+
+  if (
+    typeof profile?.latitude === "number" &&
+    Number.isFinite(profile.latitude) &&
+    typeof profile?.longitude === "number" &&
+    Number.isFinite(profile.longitude)
+  ) {
+    const districtName =
+      profile.preferred_district || profile.district || "Karnataka";
+    const matchedDistrict = KARNATAKA_DISTRICTS.find(
+      (d) =>
+        d.nameEn.toLowerCase() === districtName.toLowerCase() ||
+        d.id.toLowerCase() === districtName.toLowerCase()
+    );
+    return {
+      lat: profile.latitude,
+      lon: profile.longitude,
+      districtEn: matchedDistrict?.nameEn || districtName,
+      districtKn: matchedDistrict?.nameKn || districtName,
+      label:
+        profile.locality ||
+        profile.taluk ||
+        matchedDistrict?.nameEn ||
+        districtName,
+    };
+  }
+
+  const candidateDistrict =
+    overrides?.originDistrictEn ||
+    profile?.preferred_district ||
+    profile?.district ||
+    "Mandya";
+
+  const matched =
+    KARNATAKA_DISTRICTS.find(
+      (d) =>
+        d.nameEn.toLowerCase() === candidateDistrict.trim().toLowerCase() ||
+        d.id.toLowerCase() === candidateDistrict.trim().toLowerCase()
+    ) || KARNATAKA_DISTRICTS[0];
+
+  const primaryTaluk = matched.taluks[0];
+  return {
+    lat: primaryTaluk.lat,
+    lon: primaryTaluk.lon,
+    districtEn: matched.nameEn,
+    districtKn: matched.nameKn,
+    label: `${matched.nameEn} (${matched.nameKn})`,
+  };
+}
+
+function buildDailyAlertEmailContent(params: {
+  farmerName: string;
+  crop: string;
+  arrivalDate: string;
+  originLabel: string;
+  quantityQtl: number;
+  bestMandi: RankedMandiResult;
+  runnerUpMandi?: RankedMandiResult;
+  appUrl: string;
+  isTest?: boolean;
+}): { subject: string; html: string; text: string } {
+  const {
+    farmerName,
+    crop,
+    arrivalDate,
+    originLabel,
+    quantityQtl,
+    bestMandi,
+    runnerUpMandi,
+    appUrl,
+    isTest = false,
+  } = params;
+
+  const tKn = getTranslations("kn");
+  const tEn = getTranslations("en");
+  const cropDisplayKn = getCropDisplay(crop, "kn");
+  const cropDisplayEn = getCropDisplay(crop, "en");
+  const bestMarketKn = tKn.markets[bestMandi.market] ?? bestMandi.market;
+  const bestMarketEn = tEn.markets[bestMandi.market] ?? bestMandi.market;
+  const formattedDateKn = formatArrivalDate(arrivalDate, "kn");
+  const formattedDateEn = formatArrivalDate(arrivalDate, "en");
+
+  const prefix = isTest ? "[Test Alert] " : "";
+  const subject = `${prefix}KisanBhav: #1 ${bestMarketEn} (${formatINR(bestMandi.netPerQtl)}/Qtl) — ${crop} • ${formattedDateEn}`;
+
+  const cleanAppUrl = appUrl.endsWith("/") ? appUrl : `${appUrl}/`;
+
+  const runnerUpText = runnerUpMandi
+    ? `Runner-up: ${runnerUpMandi.market} — ${formatINR(runnerUpMandi.netPerQtl)}/Qtl (${runnerUpMandi.distanceKm} km)`
+    : "";
+
+  const text = [
+    `ನಮಸ್ಕಾರ ${farmerName} / Hello ${farmerName}`,
+    isTest
+      ? "ಇದು KisanBhav ದೈನಂದಿನ ಇಮೇಲ್ ಪರೀಕ್ಷಾ ಸಂದೇಶವಾಗಿದೆ. (KisanBhav Daily Alert Test)"
+      : "ಇಂದಿನ KisanBhav ಮಂಡಿ ನಿವ್ವಳ ಲಾಭ ವರದಿ (Today's KisanBhav Net Profit Report)",
+    "",
+    `ಬೆಳೆ / Crop: ${cropDisplayKn.name}`,
+    `ದರ ದಿನಾಂಕ / Arrival Date: ${formattedDateKn} (${formattedDateEn})`,
+    `ಮೂಲ ಸ್ಥಳ / Origin: ${originLabel}`,
+    `ಪ್ರಮಾಣ / Quantity: ${quantityQtl} Qtl`,
+    "",
+    `#1 ಅತಿ ಹೆಚ್ಚು ನಿವ್ವಳ ಲಾಭದ ಮಂಡಿ / #1 Highest-Profit APMC: ${bestMarketKn} (${bestMarketEn})`,
+    `ಜಿಲ್ಲೆ / District: ${bestMandi.district}`,
+    `ದೂರ / Road Distance: ${bestMandi.distanceKm} km`,
+    `ಮಾದರಿ ದರ / Modal Price: ${formatINR(bestMandi.modalPrice)}/Qtl`,
+    `ಸಾಗಣೆ + ಹಮಾಲಿ ವೆಚ್ಚ / Transport + Hamali: -${formatINR(bestMandi.deductionPerQtl)}/Qtl`,
+    `ನಿವ್ವಳ ಲಾಭ / Net Profit: ${formatINR(bestMandi.netPerQtl)}/Qtl (Total: ${formatINR(bestMandi.totalNet)})`,
+    runnerUpText,
+    "",
+    `Open KisanBhav Dashboard: ${cleanAppUrl}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const html = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>${escapeHtml(subject)}</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#FAF7F0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Noto Sans Kannada',Arial,sans-serif;color:#111827;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#FAF7F0;padding:24px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#FFFFFF;border-radius:24px;border:1px solid #E7E0D3;overflow:hidden;box-shadow:0 12px 32px rgba(17,24,39,0.08);">
+            <tr>
+              <td style="background:linear-gradient(135deg,#FEF3C7 0%,#FDE68A 48%,#FFEDD5 100%);padding:24px 28px;border-bottom:3px solid #F59E0B;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                  <tr>
+                    <td>
+                      <p style="margin:0;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#92400E;">
+                        ಕಿಸಾನ್‌ಭಾವ್ • KisanBhav Daily APMC Alert${isTest ? " (Test)" : ""}
+                      </p>
+                      <h1 style="margin:8px 0 4px;font-size:22px;line-height:1.3;font-weight:800;color:#111827;">
+                        ನಮಸ್ಕಾರ ${escapeHtml(farmerName)} / Hello ${escapeHtml(farmerName)}
+                      </h1>
+                      <p style="margin:0;font-size:14px;color:#4B5563;">
+                        AGMARKNET ನಿವ್ವಳ ಲಾಭ ಸಾರಾಂಶ • Daily Net-Profit Mandi Summary
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <tr>
+              <td style="padding:24px 28px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#FAF7F0;border:1px solid #E7E0D3;border-radius:16px;padding:14px 16px;margin-bottom:20px;">
+                  <tr>
+                    <td style="padding:4px 0;font-size:13px;color:#57534E;">
+                      <strong>ಬೆಳೆ / Crop:</strong> ${escapeHtml(cropDisplayKn.name)} (${escapeHtml(cropDisplayEn.subname)})
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:4px 0;font-size:13px;color:#57534E;">
+                      <strong>ದರ ದಿನಾಂಕ / Arrival Date:</strong> ${escapeHtml(formattedDateKn)} • ${escapeHtml(formattedDateEn)}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:4px 0;font-size:13px;color:#57534E;">
+                      <strong>ಮೂಲ ಸ್ಥಳ / Origin:</strong> ${escapeHtml(originLabel)} • <strong>ಪ್ರಮಾಣ / Qty:</strong> ${quantityQtl} Qtl
+                    </td>
+                  </tr>
+                </table>
+
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:linear-gradient(135deg,#FFFBEB 0%,#FFFFFF 60%,#ECFDF5 100%);border:2px solid #F59E0B;border-radius:20px;padding:20px;">
+                  <tr>
+                    <td>
+                      <span style="display:inline-block;background-color:#FEF3C7;border:1px solid #F59E0B;color:#92400E;font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px;text-transform:uppercase;letter-spacing:0.04em;">
+                        #1 ಅತಿ ಹೆಚ್ಚು ನಿವ್ವಳ ಲಾಭ • #1 Highest-Profit APMC
+                      </span>
+                      <h2 style="margin:12px 0 4px;font-size:24px;line-height:1.25;font-weight:800;color:#111827;">
+                        ${escapeHtml(bestMarketKn)}
+                      </h2>
+                      <p style="margin:0 0 16px;font-size:14px;font-weight:600;color:#4B5563;">
+                        ${escapeHtml(bestMarketEn)} • ${escapeHtml(bestMandi.district)} • ${bestMandi.distanceKm} km
+                      </p>
+
+                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:separate;border-spacing:8px 0;margin:0 -8px;">
+                        <tr>
+                          <td width="50%" style="background-color:#FFFFFF;border:1px solid #E5E7EB;border-radius:14px;padding:12px;">
+                            <p style="margin:0;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase;">
+                              ನಿವ್ವಳ ಲಾಭ / Net Profit
+                            </p>
+                            <p style="margin:4px 0 0;font-size:22px;font-weight:800;color:#047857;">
+                              ${escapeHtml(formatINR(bestMandi.netPerQtl))}/Qtl
+                            </p>
+                          </td>
+                          <td width="50%" style="background-color:#FFFFFF;border:1px solid #E5E7EB;border-radius:14px;padding:12px;">
+                            <p style="margin:0;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase;">
+                              ಒಟ್ಟು ನಿವ್ವಳ ಲಾಭ (${quantityQtl} Qtl)
+                            </p>
+                            <p style="margin:4px 0 0;font-size:22px;font-weight:800;color:#B45309;">
+                              ${escapeHtml(formatINR(bestMandi.totalNet))}
+                            </p>
+                          </td>
+                        </tr>
+                      </table>
+
+                      <p style="margin:14px 0 0;font-size:13px;color:#374151;">
+                        <strong>ಮಾದರಿ ದರ / Modal Price:</strong> ${escapeHtml(formatINR(bestMandi.modalPrice))}/Qtl &nbsp;|&nbsp;
+                        <strong>ಸಾಗಣೆ + ಹಮಾಲಿ / Transport + Hamali:</strong> -${escapeHtml(formatINR(bestMandi.deductionPerQtl))}/Qtl
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+
+                ${
+                  runnerUpMandi
+                    ? `<p style="margin:16px 0 0;font-size:13px;color:#4B5563;">
+                        <strong>#2 ಹತ್ತಿರದ ಪ್ರತಿಸ್ಪರ್ಧಿ ಮಂಡಿ / Runner-up APMC:</strong>
+                        ${escapeHtml(runnerUpMandi.market)} (${runnerUpMandi.distanceKm} km) —
+                        <strong>${escapeHtml(formatINR(runnerUpMandi.netPerQtl))}/Qtl</strong>
+                      </p>`
+                    : ""
+                }
+
+                <div style="margin-top:24px;text-align:center;">
+                  <a href="${escapeHtml(cleanAppUrl)}" style="display:inline-block;background:linear-gradient(90deg,#FBBF24 0%,#F59E0B 60%,#FB923C 100%);color:#111827;text-decoration:none;font-size:15px;font-weight:800;padding:14px 26px;border-radius:999px;border:1px solid #F59E0B;">
+                    KisanBhav ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ತೆರೆಯಿರಿ • Open Live Dashboard →
+                  </a>
+                </div>
+              </td>
+            </tr>
+
+            <tr>
+              <td style="background-color:#FAF7F0;padding:16px 28px;border-top:1px solid #E7E0D3;text-align:center;font-size:12px;color:#6B7280;">
+                AGMARKNET (data.gov.in) ದೈನಂದಿನ ಮಾರುಕಟ್ಟೆ ದರಗಳು • You can turn off Daily Email Alerts anytime inside your KisanBhav dashboard.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+  return { subject, html, text };
+}
+
+/**
+ * Extensible channel dispatcher (email-first via Resend; ready for future SMS/WhatsApp adapters).
+ */
+export async function deliverDailyFarmerAlert(params: {
+  channel: AlertDeliveryChannel;
+  toEmail: string;
+  subject: string;
+  html: string;
+  text: string;
+}): Promise<{ id: string | null }> {
+  if (params.channel !== "email") {
+    throw new Error(`Unsupported alert channel: ${params.channel}`);
+  }
+
+  const { apiKey, fromEmail } = getResendConfig();
+  if (!apiKey) {
+    throw new Error("RESEND_API_KEY is not configured.");
+  }
+
+  const resend = new Resend(apiKey);
+  const { data, error } = await resend.emails.send({
+    from: fromEmail,
+    to: [params.toEmail],
+    subject: params.subject,
+    html: params.html,
+    text: params.text,
+  });
+
+  if (error) {
+    throw new Error(error.message || "Resend delivery failed.");
+  }
+
+  return { id: data?.id ?? null };
+}
+
+export async function runDailyEmailAlertsCron(): Promise<DailyAlertsRunSummary> {
+  const { apiKey, appUrl } = getResendConfig();
+  if (!apiKey) {
+    throw new Error("RESEND_API_KEY is not configured.");
+  }
+
+  const admin = createSupabaseAdminClient();
+  const arrivalDate = await fetchLatestPublishedArrivalDate(admin);
+  if (!arrivalDate) {
+    return {
+      sent: 0,
+      skipped: 0,
+      errors: [{ farmerId: "system", reason: "No rows found in mandi_prices." }],
+      arrivalDate: null,
+    };
+  }
+
+  const [rows, distanceCtx, profilesResult, savedResult] = await Promise.all([
+    fetchRecentMandiRows(admin, arrivalDate),
+    fetchMandiDistanceContext(admin),
+    admin.from("farmer_profiles").select("*").not("email", "is", null),
+    admin
+      .from("saved_calculations")
+      .select(
+        "user_id, commodity, quantity_quintals, transport_rate_per_km, hamali_per_qtl, created_at"
+      )
+      .order("created_at", { ascending: false }),
+  ]);
+
+  if (profilesResult.error) {
+    throw new Error(
+      `Failed loading farmer_profiles: ${profilesResult.error.message}`
+    );
+  }
+
+  const latestSavedByUser = new Map<
+    string,
+    {
+      commodity?: string;
+      quantity_quintals?: number;
+      transport_rate_per_km?: number;
+      hamali_per_qtl?: number;
+    }
+  >();
+
+  for (const item of (savedResult.data ?? []) as Record<string, unknown>[]) {
+    const uid = typeof item.user_id === "string" ? item.user_id : "";
+    if (!uid || latestSavedByUser.has(uid)) continue;
+    latestSavedByUser.set(uid, {
+      commodity:
+        typeof item.commodity === "string" ? item.commodity : undefined,
+      quantity_quintals:
+        typeof item.quantity_quintals === "number"
+          ? item.quantity_quintals
+          : undefined,
+      transport_rate_per_km:
+        typeof item.transport_rate_per_km === "number"
+          ? item.transport_rate_per_km
+          : undefined,
+      hamali_per_qtl:
+        typeof item.hamali_per_qtl === "number"
+          ? item.hamali_per_qtl
+          : undefined,
+    });
+  }
+
+  const uniqueMarkets = Array.from(new Set(rows.map((r) => r.market)));
+  const availableCommodities = Array.from(new Set(rows.map((r) => r.commodity)));
+  const profiles = (profilesResult.data ?? []) as AlertRecipientProfile[];
+
+  let sent = 0;
+  let skipped = 0;
+  const errors: DailyAlertErrorItem[] = [];
+
+  for (const profile of profiles) {
+    const email = profile.email?.trim() || "";
+    const optedIn =
+      (profile.daily_email_alerts ?? profile.daily_alerts_enabled ?? true) ===
+      true;
+
+    if (!email || !optedIn) {
+      skipped += 1;
+      continue;
+    }
+
+    try {
+      const latestSaved = latestSavedByUser.get(profile.id);
+      const preferredCrop =
+        profile.preferred_crop?.trim() ||
+        profile.preferred_commodities?.[0]?.trim() ||
+        latestSaved?.commodity?.trim() ||
+        (availableCommodities.includes("Rice")
+          ? "Rice"
+          : availableCommodities[0] || "Rice");
+
+      const resolvedCrop = availableCommodities.includes(preferredCrop)
+        ? preferredCrop
+        : availableCommodities.includes("Rice")
+          ? "Rice"
+          : availableCommodities[0] || preferredCrop;
+
+      const origin = resolveFarmerOrigin(profile);
+      const marketDistances = computeFallbackDistances(
+        origin.lat,
+        origin.lon,
+        uniqueMarkets,
+        {
+          marketDistricts: {
+            ...distanceCtx.marketDistricts,
+            ...Object.fromEntries(rows.map((r) => [r.market, r.district])),
+          },
+          dynamicCoords: distanceCtx.dynamicCoords,
+          supabaseDistances: distanceCtx.supabaseDistances,
+        }
+      );
+
+      const quantityQtl =
+        latestSaved?.quantity_quintals && latestSaved.quantity_quintals > 0
+          ? latestSaved.quantity_quintals
+          : DEFAULT_QUANTITY_QTL;
+      const ratePerKm =
+        latestSaved?.transport_rate_per_km &&
+        latestSaved.transport_rate_per_km >= 0
+          ? latestSaved.transport_rate_per_km
+          : DEFAULT_RATE_PER_KM;
+      const hamaliPerQtl =
+        latestSaved?.hamali_per_qtl && latestSaved.hamali_per_qtl >= 0
+          ? latestSaved.hamali_per_qtl
+          : DEFAULT_HAMALI_PER_QTL;
+
+      const ranked = rankMandisByNetProfit({
+        rows,
+        crop: resolvedCrop,
+        variety: "ALL",
+        quantityQtl,
+        ratePerKm,
+        hamaliPerQtl,
+        globalMaxDate: arrivalDate,
+        marketDistances,
+      });
+
+      const bestMandi = ranked[0];
+      if (!bestMandi) {
+        skipped += 1;
+        continue;
+      }
+
+      const farmerName =
+        profile.full_name?.trim() || email.split("@")[0] || "ರೈತರೇ";
+
+      const emailContent = buildDailyAlertEmailContent({
+        farmerName,
+        crop: resolvedCrop,
+        arrivalDate,
+        originLabel: origin.label,
+        quantityQtl,
+        bestMandi,
+        runnerUpMandi: ranked[1],
+        appUrl,
+        isTest: false,
+      });
+
+      await deliverDailyFarmerAlert({
+        channel: "email",
+        toEmail: email,
+        subject: emailContent.subject,
+        html: emailContent.html,
+        text: emailContent.text,
+      });
+
+      sent += 1;
+    } catch (err) {
+      errors.push({
+        farmerId: profile.id,
+        email,
+        reason: err instanceof Error ? err.message : "Unknown send error",
+      });
+    }
+  }
+
+  return { sent, skipped, errors, arrivalDate };
+}
+
+export async function sendTestAlertForAuthenticatedUser(params: {
+  userId: string;
+  userEmail: string;
+  userName?: string | null;
+  accessToken?: string;
+  overrides?: TestAlertOverrides;
+}): Promise<{
+  emailId: string | null;
+  arrivalDate: string;
+  crop: string;
+  bestMarket: string;
+  netPerQtl: number;
+  totalNet: number;
+}> {
+  const { apiKey, appUrl } = getResendConfig();
+  if (!apiKey) {
+    throw new Error("RESEND_API_KEY is not configured on the server.");
+  }
+
+  const { serviceRoleKey } = getSupabaseServerConfig();
+  const db = serviceRoleKey
+    ? createSupabaseAdminClient()
+    : createSupabaseUserScopedClient(params.accessToken || "");
+  const arrivalDate = await fetchLatestPublishedArrivalDate(db);
+  if (!arrivalDate) {
+    throw new Error("No mandi price records are available in Supabase yet.");
+  }
+
+  const [rows, distanceCtx, profileRes] = await Promise.all([
+    fetchRecentMandiRows(db, arrivalDate),
+    fetchMandiDistanceContext(db),
+    db.from("farmer_profiles").select("*").eq("id", params.userId).maybeSingle(),
+  ]);
+
+  const profile = (profileRes.data as AlertRecipientProfile | null) ?? null;
+  const availableCommodities = Array.from(new Set(rows.map((r) => r.commodity)));
+  const requestedCrop =
+    params.overrides?.crop?.trim() ||
+    profile?.preferred_crop?.trim() ||
+    profile?.preferred_commodities?.[0]?.trim() ||
+    "Rice";
+
+  const resolvedCrop = availableCommodities.includes(requestedCrop)
+    ? requestedCrop
+    : availableCommodities.includes("Rice")
+      ? "Rice"
+      : availableCommodities[0] || requestedCrop;
+
+  const origin = resolveFarmerOrigin(profile, params.overrides);
+  const uniqueMarkets = Array.from(new Set(rows.map((r) => r.market)));
+
+  const marketDistances = computeFallbackDistances(
+    origin.lat,
+    origin.lon,
+    uniqueMarkets,
+    {
+      marketDistricts: {
+        ...distanceCtx.marketDistricts,
+        ...Object.fromEntries(rows.map((r) => [r.market, r.district])),
+      },
+      dynamicCoords: distanceCtx.dynamicCoords,
+      supabaseDistances: distanceCtx.supabaseDistances,
+    }
+  );
+
+  const quantityQtl =
+    typeof params.overrides?.quantityQtl === "number" &&
+    params.overrides.quantityQtl > 0
+      ? params.overrides.quantityQtl
+      : DEFAULT_QUANTITY_QTL;
+  const ratePerKm =
+    typeof params.overrides?.ratePerKm === "number" &&
+    params.overrides.ratePerKm >= 0
+      ? params.overrides.ratePerKm
+      : DEFAULT_RATE_PER_KM;
+  const hamaliPerQtl =
+    typeof params.overrides?.hamaliPerQtl === "number" &&
+    params.overrides.hamaliPerQtl >= 0
+      ? params.overrides.hamaliPerQtl
+      : DEFAULT_HAMALI_PER_QTL;
+
+  const ranked = rankMandisByNetProfit({
+    rows,
+    crop: resolvedCrop,
+    variety: params.overrides?.variety?.trim() || "ALL",
+    quantityQtl,
+    ratePerKm,
+    hamaliPerQtl,
+    globalMaxDate: arrivalDate,
+    marketDistances,
+  });
+
+  const bestMandi = ranked[0];
+  if (!bestMandi) {
+    throw new Error(`No recent market arrivals found for ${resolvedCrop}.`);
+  }
+
+  const farmerName =
+    params.userName?.trim() ||
+    profile?.full_name?.trim() ||
+    params.userEmail.split("@")[0] ||
+    "ರೈತರೇ";
+
+  const emailContent = buildDailyAlertEmailContent({
+    farmerName,
+    crop: resolvedCrop,
+    arrivalDate,
+    originLabel: origin.label,
+    quantityQtl,
+    bestMandi,
+    runnerUpMandi: ranked[1],
+    appUrl,
+    isTest: true,
+  });
+
+  const delivery = await deliverDailyFarmerAlert({
+    channel: "email",
+    toEmail: params.userEmail,
+    subject: emailContent.subject,
+    html: emailContent.html,
+    text: emailContent.text,
+  });
+
+  return {
+    emailId: delivery.id,
+    arrivalDate,
+    crop: resolvedCrop,
+    bestMarket: bestMandi.market,
+    netPerQtl: bestMandi.netPerQtl,
+    totalNet: bestMandi.totalNet,
+  };
+}

@@ -118,7 +118,10 @@ function ProfileEditor({ user, initialProfile, onSaved }: ProfileEditorProps) {
         email: alertEmail || user.email || initialProfile?.email || null,
         full_name: fullName,
         preferred_district: preferredDistrict,
+        preferred_crop:
+          selectedCommodities[0] ?? initialProfile?.preferred_crop ?? "Rice",
         preferred_commodities: selectedCommodities,
+        daily_email_alerts: dailyAlertsEnabled,
         daily_alerts_enabled: dailyAlertsEnabled,
         preferred_language: preferredLanguage,
       });

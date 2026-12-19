@@ -331,6 +331,18 @@ export interface Translations {
     deleteAria: string;
     savedOnPrefix: string;
   };
+  dailyEmailAlertsCard: {
+    title: string;
+    subtitle: (cropName: string, districtName: string) => string;
+    enabledBadge: string;
+    pausedBadge: string;
+    toggleAria: string;
+    savingLabel: string;
+    sendTestButton: string;
+    sendingTestButton: string;
+    testSentSuccess: (email: string) => string;
+    noEmailWarning: string;
+  };
   markets: Record<string, string>;
   districts: Record<string, string>;
   varieties: Record<string, string>;
@@ -692,6 +704,20 @@ export const translations: Record<Locale, Translations> = {
       loadButton: "ಮರುಲೋಡ್ • Load",
       deleteAria: "ಲೆಕ್ಕಾಚಾರ ಅಳಿಸಿ",
       savedOnPrefix: "ಉಳಿಸಿದ ದಿನಾಂಕ:",
+    },
+    dailyEmailAlertsCard: {
+      title: "ದೈನಂದಿನ ಇಮೇಲ್ ಎಚ್ಚರಿಕೆ • Daily Email Alerts",
+      subtitle: (cropName: string, districtName: string) =>
+        `ಪ್ರತಿದಿನ ಸಂಜೆ 6:00 ಕ್ಕೆ ${districtName} ಮೂಲದಿಂದ ${cropName} ಬೆಳೆಗೆ ಅತಿ ಹೆಚ್ಚು ನಿವ್ವಳ ಲಾಭ ನೀಡುವ APMC ಇಮೇಲ್ ಪಡೆಯಿರಿ`,
+      enabledBadge: "ಸಕ್ರಿಯವಾಗಿದೆ",
+      pausedBadge: "ವಿರಾಮದಲ್ಲಿದೆ",
+      toggleAria: "ದೈನಂದಿನ ಇಮೇಲ್ ಎಚ್ಚರಿಕೆಯನ್ನು ಆನ್ ಅಥವಾ ಆಫ್ ಮಾಡಿ",
+      savingLabel: "ಉಳಿಸಲಾಗುತ್ತಿದೆ...",
+      sendTestButton: "ಪರೀಕ್ಷಾ ಇಮೇಲ್ ಕಳುಹಿಸಿ • Send Test Email",
+      sendingTestButton: "ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...",
+      testSentSuccess: (email: string) =>
+        `ಪರೀಕ್ಷಾ ಮಂಡಿ ವರದಿಯನ್ನು ${email} ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ!`,
+      noEmailWarning: "ಇಮೇಲ್ ಎಚ್ಚರಿಕೆಗಾಗಿ ನಿಮ್ಮ Google ಖಾತೆಗೆ ಇಮೇಲ್ ಜೋಡಿಸಿರಬೇಕು.",
     },
     markets: {
       "Mandya APMC": "ಮಂಡ್ಯ APMC",
@@ -1156,6 +1182,20 @@ export const translations: Record<Locale, Translations> = {
       loadButton: "ಮರುಲೋಡ್ • Load",
       deleteAria: "Delete saved calculation",
       savedOnPrefix: "Saved:",
+    },
+    dailyEmailAlertsCard: {
+      title: "ದೈನಂದಿನ ಇಮೇಲ್ ಎಚ್ಚರಿಕೆ • Daily Email Alerts",
+      subtitle: (cropName: string, districtName: string) =>
+        `Receive daily 6:00 PM IST #1 net-profit APMC alert for ${cropName} from ${districtName}`,
+      enabledBadge: "Active",
+      pausedBadge: "Paused",
+      toggleAria: "Toggle daily email alerts",
+      savingLabel: "Saving...",
+      sendTestButton: "Send Test Email",
+      sendingTestButton: "Sending...",
+      testSentSuccess: (email: string) =>
+        `Live test mandi report sent to ${email}!`,
+      noEmailWarning: "A verified Google email is required for email alerts.",
     },
     markets: {
       "Mandya APMC": "Mandya APMC",

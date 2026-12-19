@@ -6,16 +6,19 @@ import {
   Apple,
   Award,
   BarChart3,
+  Bell,
   Calendar,
   Check,
   Database,
   Flame,
   Loader2,
+  Mail,
   MapPin,
   Minus,
   Plus,
   RotateCcw,
   Search,
+  Send,
   SlidersHorizontal,
   Sprout,
   TrendingUp,
@@ -185,6 +188,16 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     "idle" | "saving" | "saved" | "guest-prompt" | "error"
   >("idle");
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [isUpdatingEmailAlerts, setIsUpdatingEmailAlerts] = useState(false);
+  const [testEmailStatus, setTestEmailStatus] = useState<
+    "idle" | "sending" | "sent" | "error"
+  >("idle");
+  const [testEmailMessage, setTestEmailMessage] = useState<string | null>(null);
+
+  const isDailyEmailAlertsEnabled =
+    farmerProfile?.daily_email_alerts ??
+    farmerProfile?.daily_alerts_enabled ??
+    true;
 
   // On page load, query Supabase `mandi_prices` (paginated past 1,000 rows) for all distinct crops
   useEffect(() => {
@@ -760,9 +773,145 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
 
     if (ok) {
       setSaveStatus("saved");
+      if (user) {
+        const currentPreferred = farmerProfile?.preferred_commodities ?? [];
+        const mergedCommodities = currentPreferred.includes(selectedCrop)
+          ? currentPreferred
+          : [selectedCrop, ...currentPreferred];
+        const { data: updatedProfile } = await upsertFarmerProfile({
+          id: user.id,
+          phone: user.phone ?? farmerProfile?.phone ?? null,
+          email: user.email ?? farmerProfile?.email ?? null,
+          full_name:
+            farmerProfile?.full_name ??
+            (user.user_metadata?.full_name as string | undefined) ??
+            (user.user_metadata?.name as string | undefined) ??
+            null,
+          preferred_district:
+            origin.districtEn || farmerProfile?.preferred_district || null,
+          preferred_crop: selectedCrop,
+          preferred_commodities: mergedCommodities,
+          daily_email_alerts: isDailyEmailAlertsEnabled,
+          daily_alerts_enabled: isDailyEmailAlertsEnabled,
+          preferred_language: farmerProfile?.preferred_language ?? locale,
+        });
+        if (updatedProfile) {
+          setFarmerProfileState(updatedProfile);
+        }
+      }
     } else {
       setSaveStatus("error");
       setSaveError(error);
+    }
+  };
+
+  const handleToggleDailyEmailAlerts = async () => {
+    if (!user || isUpdatingEmailAlerts) return;
+    const nextEnabled = !isDailyEmailAlertsEnabled;
+    setIsUpdatingEmailAlerts(true);
+    setTestEmailStatus("idle");
+    setTestEmailMessage(null);
+
+    try {
+      const currentPreferred = farmerProfile?.preferred_commodities ?? [];
+      const mergedCommodities = currentPreferred.includes(selectedCrop)
+        ? currentPreferred
+        : [selectedCrop, ...currentPreferred];
+
+      const { data } = await upsertFarmerProfile({
+        id: user.id,
+        phone: user.phone ?? farmerProfile?.phone ?? null,
+        email: user.email ?? farmerProfile?.email ?? null,
+        full_name:
+          farmerProfile?.full_name ??
+          (user.user_metadata?.full_name as string | undefined) ??
+          (user.user_metadata?.name as string | undefined) ??
+          null,
+        preferred_district:
+          origin.districtEn || farmerProfile?.preferred_district || null,
+        preferred_crop: selectedCrop,
+        preferred_commodities: mergedCommodities,
+        daily_email_alerts: nextEnabled,
+        daily_alerts_enabled: nextEnabled,
+        preferred_language: farmerProfile?.preferred_language ?? locale,
+      });
+
+      if (data) {
+        setFarmerProfileState(data);
+      }
+    } finally {
+      setIsUpdatingEmailAlerts(false);
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    if (!user || testEmailStatus === "sending") return;
+    const userEmail = user.email?.trim() || farmerProfile?.email?.trim() || "";
+    if (!userEmail) {
+      setTestEmailStatus("error");
+      setTestEmailMessage(t.dailyEmailAlertsCard.noEmailWarning);
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setTestEmailStatus("error");
+      setTestEmailMessage("Supabase client unavailable.");
+      return;
+    }
+
+    setTestEmailStatus("sending");
+    setTestEmailMessage(null);
+
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        setTestEmailStatus("error");
+        setTestEmailMessage(t.dailyEmailAlertsCard.noEmailWarning);
+        return;
+      }
+
+      const res = await fetch("/api/alerts/test", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          crop: selectedCrop,
+          variety: selectedVariety,
+          quantityQtl,
+          ratePerKm,
+          hamaliPerQtl,
+          originDistrictEn: origin.districtEn,
+          originDistrictKn: origin.districtKn,
+          originLabel: locale === "kn" ? origin.labelKn : origin.labelEn,
+          originLat: origin.lat,
+          originLon: origin.lon,
+        }),
+      });
+
+      const payload = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+      };
+
+      if (!res.ok || !payload.ok) {
+        setTestEmailStatus("error");
+        setTestEmailMessage(payload.error || "Failed sending test email.");
+        return;
+      }
+
+      setTestEmailStatus("sent");
+      setTestEmailMessage(t.dailyEmailAlertsCard.testSentSuccess(userEmail));
+    } catch (err) {
+      setTestEmailStatus("error");
+      setTestEmailMessage(
+        err instanceof Error ? err.message : "Failed sending test email."
+      );
     }
   };
 
@@ -930,6 +1079,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
           (user.user_metadata?.name as string | undefined) ??
           null,
         preferred_district: resolvedDistrict,
+        preferred_crop: selectedCrop,
         latitude: locOrigin.lat,
         longitude: locOrigin.lon,
         district: resolvedDistrict,
@@ -939,8 +1089,9 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
           farmerProfile?.preferred_commodities &&
           farmerProfile.preferred_commodities.length > 0
             ? farmerProfile.preferred_commodities
-            : ["Rice", "Tomato", "Copra"],
-        daily_alerts_enabled: farmerProfile?.daily_alerts_enabled ?? true,
+            : [selectedCrop, "Rice", "Tomato"],
+        daily_email_alerts: isDailyEmailAlertsEnabled,
+        daily_alerts_enabled: isDailyEmailAlertsEnabled,
         preferred_language: farmerProfile?.preferred_language ?? locale,
       });
 
@@ -948,7 +1099,14 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
         setFarmerProfileState(data);
       }
     },
-    [farmerProfile, locale, setFarmerProfileState, user]
+    [
+      farmerProfile,
+      isDailyEmailAlertsEnabled,
+      locale,
+      selectedCrop,
+      setFarmerProfileState,
+      user,
+    ]
   );
 
   const refineGpsOriginWithNominatim = useCallback(
@@ -1067,6 +1225,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
             (user.user_metadata?.name as string | undefined) ??
             null,
           preferred_district: districtNameEn,
+          preferred_crop: selectedCrop,
           latitude: nextOrigin.lat,
           longitude: nextOrigin.lon,
           district: districtNameEn,
@@ -1076,8 +1235,9 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
             farmerProfile?.preferred_commodities &&
             farmerProfile.preferred_commodities.length > 0
               ? farmerProfile.preferred_commodities
-              : ["Rice", "Tomato", "Copra"],
-          daily_alerts_enabled: farmerProfile?.daily_alerts_enabled ?? true,
+              : [selectedCrop, "Rice", "Tomato"],
+          daily_email_alerts: isDailyEmailAlertsEnabled,
+          daily_alerts_enabled: isDailyEmailAlertsEnabled,
           preferred_language: farmerProfile?.preferred_language ?? locale,
         });
         if (data) {
@@ -1087,6 +1247,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     },
     [
       farmerProfile,
+      isDailyEmailAlertsEnabled,
       locale,
       persistResolvedOrigin,
       refineGpsOriginWithNominatim,
@@ -1231,6 +1392,108 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
             </div>
           </div>
 
+          {/* Signed-in Farmer Daily Email Alerts Control Bar */}
+          {user && (
+            <div className="mb-6 rounded-2xl border border-amber-300/80 bg-gradient-to-r from-[#FFFDF7] via-amber-50/80 to-teal-50/50 p-4 shadow-sm">
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-300 bg-amber-100 text-amber-800">
+                    <Mail className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-extrabold text-[#111827]">
+                        {t.dailyEmailAlertsCard.title}
+                      </h3>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          isDailyEmailAlertsEnabled
+                            ? "border border-emerald-300 bg-emerald-50 text-emerald-800"
+                            : "border border-stone-300 bg-stone-100 text-stone-600"
+                        }`}
+                      >
+                        <Bell className="h-3 w-3" />
+                        {isUpdatingEmailAlerts
+                          ? t.dailyEmailAlertsCard.savingLabel
+                          : isDailyEmailAlertsEnabled
+                            ? t.dailyEmailAlertsCard.enabledBadge
+                            : t.dailyEmailAlertsCard.pausedBadge}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs font-medium text-stone-600">
+                      {t.dailyEmailAlertsCard.subtitle(
+                        selectedCropDisplay.name,
+                        locale === "kn"
+                          ? origin.districtKn || origin.labelKn
+                          : origin.districtEn || origin.labelEn
+                      )}
+                    </p>
+                    {user.email && (
+                      <p className="mt-0.5 text-[11px] font-semibold text-amber-900/80">
+                        {user.email}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 self-end sm:self-center">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isDailyEmailAlertsEnabled}
+                    aria-label={t.dailyEmailAlertsCard.toggleAria}
+                    disabled={isUpdatingEmailAlerts}
+                    onClick={() => void handleToggleDailyEmailAlerts()}
+                    className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full border-2 p-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-60 ${
+                      isDailyEmailAlertsEnabled
+                        ? "border-amber-500 bg-gradient-to-r from-amber-400 to-orange-400"
+                        : "border-stone-300 bg-stone-200"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-sm transition-transform ${
+                        isDailyEmailAlertsEnabled
+                          ? "translate-x-6"
+                          : "translate-x-0"
+                      }`}
+                    />
+                  </button>
+
+                  <GlassShatterButton
+                    onClick={() => void handleSendTestEmail()}
+                    disabled={testEmailStatus === "sending"}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-amber-400/80 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-300 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-sm transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {testEmailStatus === "sending" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Send className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {testEmailStatus === "sending"
+                        ? t.dailyEmailAlertsCard.sendingTestButton
+                        : t.dailyEmailAlertsCard.sendTestButton}
+                    </span>
+                  </GlassShatterButton>
+                </div>
+              </div>
+
+              {testEmailStatus !== "idle" && testEmailMessage && (
+                <div
+                  className={`mt-3 rounded-xl border px-3.5 py-2 text-xs font-semibold ${
+                    testEmailStatus === "sent"
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                      : testEmailStatus === "error"
+                        ? "border-red-300 bg-red-50 text-red-900"
+                        : "border-amber-200 bg-amber-50 text-amber-900"
+                  }`}
+                >
+                  {testEmailMessage}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* All-Karnataka Origin ("From") -> Auto-Locked #1 Destination ("To") */}
           <OriginDestinationPanel
             origin={origin}
@@ -1254,6 +1517,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
               } else {
                 gpsRefineRequestIdRef.current += 1;
                 setGpsLocalityStatus("idle");
+                void saveUserLocationToSupabase(nextOrigin);
               }
             }}
             distanceEngine={distanceEngine}
