@@ -708,7 +708,7 @@ export const translations: Record<Locale, Translations> = {
     dailyEmailAlertsCard: {
       title: "ದೈನಂದಿನ ಇಮೇಲ್ ಎಚ್ಚರಿಕೆ • Daily Email Alerts",
       subtitle: (cropName: string, districtName: string) =>
-        `ಪ್ರತಿದಿನ ಸಂಜೆ 6:00 ಕ್ಕೆ ${districtName} ಮೂಲದಿಂದ ${cropName} ಬೆಳೆಗೆ ಅತಿ ಹೆಚ್ಚು ನಿವ್ವಳ ಲಾಭ ನೀಡುವ APMC ಇಮೇಲ್ ಪಡೆಯಿರಿ`,
+        `ಪ್ರತಿದಿನ ಬೆಳಿಗ್ಗೆ 6:00 ಗಂಟೆಗೆ ${districtName} ಮೂಲದಿಂದ ${cropName} ಬೆಳೆಗೆ ಅತಿ ಹೆಚ್ಚು ನಿವ್ವಳ ಲಾಭ ನೀಡುವ APMC ಇಮೇಲ್ ಪಡೆಯಿರಿ`,
       enabledBadge: "ಸಕ್ರಿಯವಾಗಿದೆ",
       pausedBadge: "ವಿರಾಮದಲ್ಲಿದೆ",
       toggleAria: "ದೈನಂದಿನ ಇಮೇಲ್ ಎಚ್ಚರಿಕೆಯನ್ನು ಆನ್ ಅಥವಾ ಆಫ್ ಮಾಡಿ",
@@ -1186,7 +1186,7 @@ export const translations: Record<Locale, Translations> = {
     dailyEmailAlertsCard: {
       title: "ದೈನಂದಿನ ಇಮೇಲ್ ಎಚ್ಚರಿಕೆ • Daily Email Alerts",
       subtitle: (cropName: string, districtName: string) =>
-        `Receive daily 6:00 PM IST #1 net-profit APMC alert for ${cropName} from ${districtName}`,
+        `Receive daily 6:00 AM IST #1 net-profit APMC alert for ${cropName} from ${districtName}`,
       enabledBadge: "Active",
       pausedBadge: "Paused",
       toggleAria: "Toggle daily email alerts",
