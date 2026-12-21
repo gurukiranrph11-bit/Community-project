@@ -351,6 +351,12 @@ export interface Translations {
     useLastSearchedButton: string;
     savedCropsFeedback: string;
     selectedCountLabel: (count: number) => string;
+    pickerTitle: string;
+    selectedRatioLabel: (count: number, max: number) => string;
+    maxCropsReachedWarning: string;
+    doneButton: string;
+    closePickerAria: string;
+    noCropsFoundLabel: string;
   };
   markets: Record<string, string>;
   districts: Record<string, string>;
@@ -722,22 +728,30 @@ export const translations: Record<Locale, Translations> = {
       pausedBadge: "ವಿರಾಮದಲ್ಲಿದೆ",
       toggleAria: "ದೈನಂದಿನ ಇಮೇಲ್ ಎಚ್ಚರಿಕೆಯನ್ನು ಆನ್ ಅಥವಾ ಆಫ್ ಮಾಡಿ",
       savingLabel: "ಉಳಿಸಲಾಗುತ್ತಿದೆ...",
-      sendTestButton: "ಪರೀಕ್ಷಾ ಇಮೇಲ್ ಕಳುಹಿಸಿ • Send Test Email",
+      sendTestButton: "ಇಮೇಲ್ ಕಳುಹಿಸಿ",
       sendingTestButton: "ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...",
       testSentSuccess: (email: string) =>
-        `ಪರೀಕ್ಷಾ ಮಂಡಿ ವರದಿಯನ್ನು ${email} ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ!`,
+        `ಮಂಡಿ ವರದಿಯನ್ನು ${email} ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ!`,
       noEmailWarning: "ಇಮೇಲ್ ಎಚ್ಚರಿಕೆಗಾಗಿ ನಿಮ್ಮ Google ಖಾತೆಗೆ ಇಮೇಲ್ ಜೋಡಿಸಿರಬೇಕು.",
       alertCropsLabel: "ಎಚ್ಚರಿಕೆ ಬೆಳೆಗಳು",
       defaultLastSearchedNote: (cropName: string) =>
         `ನಿರ್ದಿಷ್ಟ ಬೆಳೆ ಆಯ್ಕೆ ಮಾಡದಿದ್ದರೆ, ನೀವು ಕೊನೆಯದಾಗಿ ಹುಡುಕಿದ ಬೆಳೆ (${cropName}) ಗೆ ಅಲರ್ಟ್ ಕಳುಹಿಸಲಾಗುತ್ತದೆ.`,
       defaultNoCropNote:
         "ನಿರ್ದಿಷ್ಟ ಬೆಳೆ ಆಯ್ಕೆ ಮಾಡದಿದ್ದರೆ, ನೀವು ಕೊನೆಯದಾಗಿ ಹುಡುಕಿದ ಬೆಳೆಗೆ ಅಲರ್ಟ್ ಕಳುಹಿಸಲಾಗುತ್ತದೆ.",
-      chooseCropsButton: "ಬೆಳೆಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+      chooseCropsButton: "3 ಬೆಳೆಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ",
       hideCropsButton: "ಮುಚ್ಚಿ",
       searchCropsPlaceholder: "ಬೆಳೆ ಹುಡುಕಿ (ಉದಾ: ಸೇಬು, ಟೊಮ್ಯಾಟೊ)...",
       useLastSearchedButton: "ಕೊನೆಯ ಹುಡುಕಾಟ ಬಳಸಿ",
       savedCropsFeedback: "ಅಲರ್ಟ್ ಬೆಳೆ ಆಯ್ಕೆ ಉಳಿಸಲಾಗಿದೆ",
-      selectedCountLabel: (count: number) => `${count} ಬೆಳೆ ಆಯ್ಕೆ`,
+      selectedCountLabel: (count: number) => `${count} / 3 ಬೆಳೆ ಆಯ್ಕೆ`,
+      pickerTitle: "ಅಲರ್ಟ್ ಬೆಳೆಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+      selectedRatioLabel: (count: number, max: number) =>
+        `${count} / ${max} ಆಯ್ಕೆಯಾಗಿದೆ`,
+      maxCropsReachedWarning:
+        "ಗರಿಷ್ಠ 3 ಬೆಳೆಗಳನ್ನು ಮಾತ್ರ ಆಯ್ಕೆ ಮಾಡಬಹುದು. ಹೊಸದನ್ನು ಸೇರಿಸಲು ಒಂದನ್ನು ತೆಗೆದುಹಾಕಿ.",
+      doneButton: "ಮುಗಿಯಿತು",
+      closePickerAria: "ಬೆಳೆ ಆಯ್ಕೆ ಪ್ಯಾನಲ್ ಮುಚ್ಚಿ",
+      noCropsFoundLabel: "ಹೊಂದಾಣಿಕೆಯಾಗುವ ಬೆಳೆ ಕಂಡುಬಂದಿಲ್ಲ",
     },
     markets: {
       "Mandya APMC": "ಮಂಡ್ಯ APMC",
@@ -1211,23 +1225,30 @@ export const translations: Record<Locale, Translations> = {
       pausedBadge: "Paused",
       toggleAria: "Toggle daily email alerts",
       savingLabel: "Saving...",
-      sendTestButton: "Send Test Email",
+      sendTestButton: "Send Email",
       sendingTestButton: "Sending...",
       testSentSuccess: (email: string) =>
-        `Live test mandi report sent to ${email}!`,
+        `Live mandi report sent to ${email}!`,
       noEmailWarning: "A verified Google email is required for email alerts.",
       alertCropsLabel: "Alert crops",
       defaultLastSearchedNote: (cropName: string) =>
         `Defaults to your last searched crop (${cropName}) if you don't pick specific ones.`,
       defaultNoCropNote:
         "Defaults to your last searched crop if you don't pick specific ones.",
-      chooseCropsButton: "Choose crops",
-      hideCropsButton: "Hide",
+      chooseCropsButton: "Select up to 3 crops",
+      hideCropsButton: "Close",
       searchCropsPlaceholder: "Search crops (e.g., Apple, Tomato)...",
       useLastSearchedButton: "Use last searched",
       savedCropsFeedback: "Alert crops saved",
-      selectedCountLabel: (count: number) =>
-        `${count} ${count === 1 ? "crop" : "crops"} selected`,
+      selectedCountLabel: (count: number) => `${count} / 3 selected`,
+      pickerTitle: "Alert Crops",
+      selectedRatioLabel: (count: number, max: number) =>
+        `${count} / ${max} selected`,
+      maxCropsReachedWarning:
+        "You can select up to 3 crops. Uncheck one to add another.",
+      doneButton: "Done",
+      closePickerAria: "Close crop selector panel",
+      noCropsFoundLabel: "No matching crops found",
     },
     markets: {
       "Mandya APMC": "Mandya APMC",

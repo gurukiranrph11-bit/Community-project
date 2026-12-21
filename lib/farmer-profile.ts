@@ -62,7 +62,7 @@ export interface FarmerProfileUpsertInput {
 }
 
 const MAX_CROP_NAME_LENGTH = 80;
-const MAX_ALERT_CROPS_COUNT = 30;
+export const MAX_ALERT_CROPS_COUNT = 3;
 
 export function sanitizeCropName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
