@@ -342,6 +342,15 @@ export interface Translations {
     sendingTestButton: string;
     testSentSuccess: (email: string) => string;
     noEmailWarning: string;
+    alertCropsLabel: string;
+    defaultLastSearchedNote: (cropName: string) => string;
+    defaultNoCropNote: string;
+    chooseCropsButton: string;
+    hideCropsButton: string;
+    searchCropsPlaceholder: string;
+    useLastSearchedButton: string;
+    savedCropsFeedback: string;
+    selectedCountLabel: (count: number) => string;
   };
   markets: Record<string, string>;
   districts: Record<string, string>;
@@ -718,6 +727,17 @@ export const translations: Record<Locale, Translations> = {
       testSentSuccess: (email: string) =>
         `ಪರೀಕ್ಷಾ ಮಂಡಿ ವರದಿಯನ್ನು ${email} ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ!`,
       noEmailWarning: "ಇಮೇಲ್ ಎಚ್ಚರಿಕೆಗಾಗಿ ನಿಮ್ಮ Google ಖಾತೆಗೆ ಇಮೇಲ್ ಜೋಡಿಸಿರಬೇಕು.",
+      alertCropsLabel: "ಎಚ್ಚರಿಕೆ ಬೆಳೆಗಳು",
+      defaultLastSearchedNote: (cropName: string) =>
+        `ನಿರ್ದಿಷ್ಟ ಬೆಳೆ ಆಯ್ಕೆ ಮಾಡದಿದ್ದರೆ, ನೀವು ಕೊನೆಯದಾಗಿ ಹುಡುಕಿದ ಬೆಳೆ (${cropName}) ಗೆ ಅಲರ್ಟ್ ಕಳುಹಿಸಲಾಗುತ್ತದೆ.`,
+      defaultNoCropNote:
+        "ನಿರ್ದಿಷ್ಟ ಬೆಳೆ ಆಯ್ಕೆ ಮಾಡದಿದ್ದರೆ, ನೀವು ಕೊನೆಯದಾಗಿ ಹುಡುಕಿದ ಬೆಳೆಗೆ ಅಲರ್ಟ್ ಕಳುಹಿಸಲಾಗುತ್ತದೆ.",
+      chooseCropsButton: "ಬೆಳೆಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+      hideCropsButton: "ಮುಚ್ಚಿ",
+      searchCropsPlaceholder: "ಬೆಳೆ ಹುಡುಕಿ (ಉದಾ: ಸೇಬು, ಟೊಮ್ಯಾಟೊ)...",
+      useLastSearchedButton: "ಕೊನೆಯ ಹುಡುಕಾಟ ಬಳಸಿ",
+      savedCropsFeedback: "ಅಲರ್ಟ್ ಬೆಳೆ ಆಯ್ಕೆ ಉಳಿಸಲಾಗಿದೆ",
+      selectedCountLabel: (count: number) => `${count} ಬೆಳೆ ಆಯ್ಕೆ`,
     },
     markets: {
       "Mandya APMC": "ಮಂಡ್ಯ APMC",
@@ -1196,6 +1216,18 @@ export const translations: Record<Locale, Translations> = {
       testSentSuccess: (email: string) =>
         `Live test mandi report sent to ${email}!`,
       noEmailWarning: "A verified Google email is required for email alerts.",
+      alertCropsLabel: "Alert crops",
+      defaultLastSearchedNote: (cropName: string) =>
+        `Defaults to your last searched crop (${cropName}) if you don't pick specific ones.`,
+      defaultNoCropNote:
+        "Defaults to your last searched crop if you don't pick specific ones.",
+      chooseCropsButton: "Choose crops",
+      hideCropsButton: "Hide",
+      searchCropsPlaceholder: "Search crops (e.g., Apple, Tomato)...",
+      useLastSearchedButton: "Use last searched",
+      savedCropsFeedback: "Alert crops saved",
+      selectedCountLabel: (count: number) =>
+        `${count} ${count === 1 ? "crop" : "crops"} selected`,
     },
     markets: {
       "Mandya APMC": "Mandya APMC",

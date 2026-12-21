@@ -227,6 +227,8 @@ async function supabaseUpsertLastEmailedDate(
 
 async function fetchFarmerProfilesMap(supabaseUrl, serviceKey) {
   const fullSelect =
+    "/rest/v1/farmer_profiles?select=id,email,full_name,preferred_district,preferred_commodities,daily_email_alerts,daily_alerts_enabled,preferred_language,last_emailed_date,last_searched_crop,alert_crops";
+  const midSelect =
     "/rest/v1/farmer_profiles?select=id,email,full_name,preferred_district,preferred_commodities,daily_email_alerts,daily_alerts_enabled,preferred_language,last_emailed_date";
   const legacySelect =
     "/rest/v1/farmer_profiles?select=id,email,full_name,preferred_district,preferred_commodities,daily_alerts_enabled,preferred_language";
@@ -247,21 +249,33 @@ async function fetchFarmerProfilesMap(supabaseUrl, serviceKey) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.warn(
-      "Could not query full farmer_profiles columns (retrying legacy schema):",
+      "Could not query full farmer_profiles columns (retrying without crop-alert columns):",
       msg
     );
     try {
-      const rows = await supabaseGetJson(supabaseUrl, serviceKey, legacySelect);
-      return {
-        map: toMap(rows),
-        supportsLastEmailedDate: !msg.toLowerCase().includes("last_emailed_date"),
-      };
-    } catch (legacyErr) {
+      const rows = await supabaseGetJson(supabaseUrl, serviceKey, midSelect);
+      return { map: toMap(rows), supportsLastEmailedDate: true };
+    } catch (midErr) {
+      const midMsg = midErr instanceof Error ? midErr.message : String(midErr);
       console.warn(
-        "Could not query farmer_profiles (continuing with auth.users):",
-        legacyErr instanceof Error ? legacyErr.message : legacyErr
+        "Could not query last_emailed_date column (retrying legacy schema):",
+        midMsg
       );
-      return { map: new Map(), supportsLastEmailedDate: false };
+      try {
+        const rows = await supabaseGetJson(supabaseUrl, serviceKey, legacySelect);
+        return {
+          map: toMap(rows),
+          supportsLastEmailedDate: !midMsg
+            .toLowerCase()
+            .includes("last_emailed_date"),
+        };
+      } catch (legacyErr) {
+        console.warn(
+          "Could not query farmer_profiles (continuing with auth.users):",
+          legacyErr instanceof Error ? legacyErr.message : legacyErr
+        );
+        return { map: new Map(), supportsLastEmailedDate: false };
+      }
     }
   }
 }
@@ -297,16 +311,47 @@ async function fetchRecentMandiPrices(supabaseUrl, serviceKey, todayIso) {
   return { allRows, latestDate };
 }
 
+function resolveTargetCommodities(recipient) {
+  // Priority 1: explicit alert_crops if non-empty
+  if (Array.isArray(recipient.alert_crops)) {
+    const explicit = Array.from(
+      new Set(
+        recipient.alert_crops
+          .map((c) => (typeof c === "string" ? c.trim() : ""))
+          .filter(Boolean)
+      )
+    );
+    if (explicit.length > 0) return explicit;
+  }
+
+  // Priority 2: last_searched_crop if set
+  if (
+    typeof recipient.last_searched_crop === "string" &&
+    recipient.last_searched_crop.trim()
+  ) {
+    return [recipient.last_searched_crop.trim()];
+  }
+
+  // Priority 3: existing default fallback
+  if (
+    Array.isArray(recipient.preferred_commodities) &&
+    recipient.preferred_commodities.length > 0
+  ) {
+    return recipient.preferred_commodities;
+  }
+  return ["Rice", "Tomato", "Copra"];
+}
+
 function pickTopNetProfitMandis(recipient, allRows, todayIso) {
   const originDistrict = recipient.preferred_district || "Mandya";
   const [originLat, originLon] =
     DISTRICT_COORDINATES[originDistrict] || DISTRICT_COORDINATES.Mandya;
 
-  const commodities =
-    Array.isArray(recipient.preferred_commodities) &&
-    recipient.preferred_commodities.length > 0
-      ? recipient.preferred_commodities
-      : ["Rice", "Tomato", "Copra"];
+  const commodities = resolveTargetCommodities(recipient);
+  const commodityKeys = new Set(commodities.map((c) => c.trim().toLowerCase()));
+  const filteredRows = allRows.filter((r) =>
+    commodityKeys.has(String(r.commodity || "").trim().toLowerCase())
+  );
 
   const highlights = [];
   const defaultQty = 10;
@@ -314,8 +359,9 @@ function pickTopNetProfitMandis(recipient, allRows, todayIso) {
   const defaultHamaliPerQtl = 25;
 
   for (const commodity of commodities) {
-    const cropRows = allRows.filter(
-      (r) => String(r.commodity || "").trim() === commodity
+    const targetLower = commodity.trim().toLowerCase();
+    const cropRows = filteredRows.filter(
+      (r) => String(r.commodity || "").trim().toLowerCase() === targetLower
     );
     if (cropRows.length === 0) continue;
 
@@ -558,6 +604,13 @@ async function main() {
         authUser.user_metadata?.district ||
         "Mandya",
       preferred_commodities: profile?.preferred_commodities || [],
+      last_searched_crop:
+        typeof profile?.last_searched_crop === "string"
+          ? profile.last_searched_crop
+          : null,
+      alert_crops: Array.isArray(profile?.alert_crops)
+        ? profile.alert_crops
+        : null,
       preferred_language: profile?.preferred_language || "kn",
       last_emailed_date:
         typeof profile?.last_emailed_date === "string"
@@ -585,6 +638,13 @@ async function main() {
       full_name: profile.full_name || null,
       preferred_district: profile.preferred_district || "Mandya",
       preferred_commodities: profile.preferred_commodities || [],
+      last_searched_crop:
+        typeof profile.last_searched_crop === "string"
+          ? profile.last_searched_crop
+          : null,
+      alert_crops: Array.isArray(profile.alert_crops)
+        ? profile.alert_crops
+        : null,
       preferred_language: profile.preferred_language || "kn",
       last_emailed_date:
         typeof profile.last_emailed_date === "string"
@@ -644,9 +704,14 @@ async function main() {
         continue;
       }
 
-      const subscriberDataDate =
+      const subscriberDataDate = highlights.reduce(
+        (latest, h) => {
+          const d = normalizeIsoDate(String(h.arrivalDate || ""));
+          return d && d > latest ? d : latest;
+        },
         normalizeIsoDate(String(highlights[0].arrivalDate || "")) ||
-        latestDataDate;
+          latestDataDate
+      );
 
       if (lastEmailedDate && lastEmailedDate >= subscriberDataDate) {
         emailsSkipped += 1;

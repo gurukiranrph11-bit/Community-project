@@ -25,6 +25,8 @@ export interface AlertRecipientProfile {
   daily_email_alerts?: boolean | null;
   daily_alerts_enabled?: boolean | null;
   last_emailed_date?: string | null;
+  last_searched_crop?: string | null;
+  alert_crops?: string[] | null;
   preferred_language?: string | null;
   latitude?: number | null;
   longitude?: number | null;
@@ -342,6 +344,84 @@ function resolveFarmerOrigin(
   };
 }
 
+function normalizeCropList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== "string") continue;
+    const cleaned = entry.trim();
+    const key = cleaned.toLowerCase();
+    if (!cleaned || seen.has(key)) continue;
+    seen.add(key);
+    out.push(cleaned);
+  }
+  return out;
+}
+
+/**
+ * Resolves a subscriber's target crops using strict priority:
+ * 1) alert_crops (if non-empty)
+ * 2) last_searched_crop (if set)
+ * 3) existing default fallback (preferred_crop / preferred_commodities / latest saved / Rice)
+ */
+function resolveSubscriberTargetCrops(params: {
+  profile: AlertRecipientProfile;
+  availableCommodities: string[];
+  latestSavedCommodity?: string;
+}): string[] {
+  const { profile, availableCommodities, latestSavedCommodity } = params;
+  const availableByLower = new Map<string, string>();
+  for (const c of availableCommodities) {
+    availableByLower.set(c.trim().toLowerCase(), c);
+  }
+
+  const resolveAvailable = (candidates: string[]): string[] => {
+    const matched: string[] = [];
+    const seen = new Set<string>();
+    for (const raw of candidates) {
+      const canonical = availableByLower.get(raw.trim().toLowerCase());
+      if (canonical && !seen.has(canonical)) {
+        seen.add(canonical);
+        matched.push(canonical);
+      }
+    }
+    return matched;
+  };
+
+  // Priority 1: explicit alert_crops
+  const explicitCrops = normalizeCropList(profile.alert_crops);
+  if (explicitCrops.length > 0) {
+    const matchedExplicit = resolveAvailable(explicitCrops);
+    if (matchedExplicit.length > 0) return matchedExplicit;
+  }
+
+  // Priority 2: last_searched_crop
+  const lastSearched =
+    typeof profile.last_searched_crop === "string"
+      ? profile.last_searched_crop.trim()
+      : "";
+  if (lastSearched) {
+    const matchedLast = resolveAvailable([lastSearched]);
+    if (matchedLast.length > 0) return matchedLast;
+  }
+
+  // Priority 3: existing default fallback
+  const fallbackCandidate =
+    profile.preferred_crop?.trim() ||
+    profile.preferred_commodities?.[0]?.trim() ||
+    latestSavedCommodity?.trim() ||
+    (availableCommodities.includes("Rice")
+      ? "Rice"
+      : availableCommodities[0] || "Rice");
+
+  const matchedFallback = resolveAvailable([fallbackCandidate]);
+  if (matchedFallback.length > 0) return matchedFallback;
+
+  if (availableCommodities.includes("Rice")) return ["Rice"];
+  return availableCommodities[0] ? [availableCommodities[0]] : [fallbackCandidate];
+}
+
 function buildDailyAlertEmailContent(params: {
   farmerName: string;
   crop: string;
@@ -350,6 +430,7 @@ function buildDailyAlertEmailContent(params: {
   quantityQtl: number;
   bestMandi: RankedMandiResult;
   runnerUpMandi?: RankedMandiResult;
+  cropHighlights?: Array<{ crop: string; bestMandi: RankedMandiResult }>;
   appUrl: string;
   isTest?: boolean;
 }): { subject: string; html: string; text: string } {
@@ -361,27 +442,53 @@ function buildDailyAlertEmailContent(params: {
     quantityQtl,
     bestMandi,
     runnerUpMandi,
+    cropHighlights,
     appUrl,
     isTest = false,
   } = params;
 
   const tKn = getTranslations("kn");
   const tEn = getTranslations("en");
+  const hasMultipleCrops = Boolean(cropHighlights && cropHighlights.length > 1);
   const cropDisplayKn = getCropDisplay(crop, "kn");
   const cropDisplayEn = getCropDisplay(crop, "en");
+  const cropLabelTextKn = hasMultipleCrops
+    ? cropHighlights!
+        .map((h) => getCropDisplay(h.crop, "kn").name)
+        .join(", ")
+    : cropDisplayKn.name;
+  const cropLabelTextEn = hasMultipleCrops
+    ? cropHighlights!.map((h) => h.crop).join(", ")
+    : cropDisplayEn.subname;
   const bestMarketKn = tKn.markets[bestMandi.market] ?? bestMandi.market;
   const bestMarketEn = tEn.markets[bestMandi.market] ?? bestMandi.market;
   const formattedDateKn = formatArrivalDate(arrivalDate, "kn");
   const formattedDateEn = formatArrivalDate(arrivalDate, "en");
 
   const prefix = isTest ? "[Test Alert] " : "";
-  const subject = `${prefix}KisanBhav: #1 ${bestMarketEn} (${formatINR(bestMandi.netPerQtl)}/Qtl) — ${crop} • ${formattedDateEn}`;
+  const subjectCropPart = hasMultipleCrops
+    ? `${cropHighlights!.map((h) => h.crop).slice(0, 3).join(", ")}${cropHighlights!.length > 3 ? ` +${cropHighlights!.length - 3}` : ""}`
+    : crop;
+  const subject = `${prefix}KisanBhav: #1 ${bestMarketEn} (${formatINR(bestMandi.netPerQtl)}/Qtl) — ${subjectCropPart} • ${formattedDateEn}`;
 
   const cleanAppUrl = appUrl.endsWith("/") ? appUrl : `${appUrl}/`;
 
-  const runnerUpText = runnerUpMandi
-    ? `Runner-up: ${runnerUpMandi.market} — ${formatINR(runnerUpMandi.netPerQtl)}/Qtl (${runnerUpMandi.distanceKm} km)`
-    : "";
+  const runnerUpText =
+    !hasMultipleCrops && runnerUpMandi
+      ? `Runner-up: ${runnerUpMandi.market} — ${formatINR(runnerUpMandi.netPerQtl)}/Qtl (${runnerUpMandi.distanceKm} km)`
+      : "";
+
+  const multiCropTextLines = hasMultipleCrops
+    ? [
+        "",
+        "ಆಯ್ಕೆ ಮಾಡಿದ ಬೆಳೆಗಳ ಸಾರಾಂಶ / Your Selected Crops:",
+        ...cropHighlights!.map((h) => {
+          const knName = getCropDisplay(h.crop, "kn").name;
+          const mktEn = tEn.markets[h.bestMandi.market] ?? h.bestMandi.market;
+          return `- ${knName} (${h.crop}): ${mktEn} — Modal ${formatINR(h.bestMandi.modalPrice)}/Qtl | Net ${formatINR(h.bestMandi.netPerQtl)}/Qtl [${h.bestMandi.arrivalDate}]`;
+        }),
+      ]
+    : [];
 
   const text = [
     `ನಮಸ್ಕಾರ ${farmerName} / Hello ${farmerName}`,
@@ -389,7 +496,7 @@ function buildDailyAlertEmailContent(params: {
       ? "ಇದು KisanBhav ದೈನಂದಿನ ಇಮೇಲ್ ಪರೀಕ್ಷಾ ಸಂದೇಶವಾಗಿದೆ. (KisanBhav Daily Alert Test)"
       : "ಇಂದಿನ KisanBhav ಮಂಡಿ ನಿವ್ವಳ ಲಾಭ ವರದಿ (Today's KisanBhav Net Profit Report)",
     "",
-    `ಬೆಳೆ / Crop: ${cropDisplayKn.name}`,
+    `ಬೆಳೆ / Crop: ${cropLabelTextKn}`,
     `ದರ ದಿನಾಂಕ / Arrival Date: ${formattedDateKn} (${formattedDateEn})`,
     `ಮೂಲ ಸ್ಥಳ / Origin: ${originLabel}`,
     `ಪ್ರಮಾಣ / Quantity: ${quantityQtl} Qtl`,
@@ -401,11 +508,46 @@ function buildDailyAlertEmailContent(params: {
     `ಸಾಗಣೆ + ಹಮಾಲಿ ವೆಚ್ಚ / Transport + Hamali: -${formatINR(bestMandi.deductionPerQtl)}/Qtl`,
     `ನಿವ್ವಳ ಲಾಭ / Net Profit: ${formatINR(bestMandi.netPerQtl)}/Qtl (Total: ${formatINR(bestMandi.totalNet)})`,
     runnerUpText,
+    ...multiCropTextLines,
     "",
     `Open KisanBhav Dashboard: ${cleanAppUrl}`,
   ]
     .filter(Boolean)
     .join("\n");
+
+  const multiCropTableHtml = hasMultipleCrops
+    ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:18px;border-collapse:collapse;border:1px solid #E7E0D3;border-radius:14px;overflow:hidden;font-size:13px;">
+        <thead>
+          <tr style="background-color:#FAF7F0;text-align:left;">
+            <th style="padding:10px 12px;border-bottom:2px solid #F59E0B;color:#78350F;">ಬೆಳೆ / Crop</th>
+            <th style="padding:10px 12px;border-bottom:2px solid #F59E0B;color:#78350F;">#1 APMC</th>
+            <th style="padding:10px 12px;border-bottom:2px solid #F59E0B;color:#78350F;text-align:right;">Net / Qtl</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${cropHighlights!
+            .map((h, idx) => {
+              const knCrop = getCropDisplay(h.crop, "kn").name;
+              const mktEn = tEn.markets[h.bestMandi.market] ?? h.bestMandi.market;
+              return `<tr style="${idx % 2 === 0 ? "background-color:#FFFFFF;" : "background-color:#FFFDF7;"}">
+                <td style="padding:10px 12px;border-bottom:1px solid #E7E0D3;font-weight:700;color:#111827;">
+                  ${escapeHtml(knCrop)}
+                  <div style="font-size:11px;font-weight:500;color:#6B7280;">${escapeHtml(h.crop)}</div>
+                </td>
+                <td style="padding:10px 12px;border-bottom:1px solid #E7E0D3;color:#374151;">
+                  <strong>${escapeHtml(mktEn)}</strong>
+                  <div style="font-size:11px;color:#6B7280;">${escapeHtml(h.bestMandi.district)} • ${escapeHtml(h.bestMandi.arrivalDate)}</div>
+                </td>
+                <td style="padding:10px 12px;border-bottom:1px solid #E7E0D3;text-align:right;white-space:nowrap;">
+                  <strong style="color:#047857;">${escapeHtml(formatINR(h.bestMandi.netPerQtl))}</strong>
+                  <div style="font-size:11px;color:#6B7280;">Modal ${escapeHtml(formatINR(h.bestMandi.modalPrice))}</div>
+                </td>
+              </tr>`;
+            })
+            .join("")}
+        </tbody>
+      </table>`
+    : "";
 
   const html = `<!doctype html>
 <html lang="en">
@@ -444,7 +586,7 @@ function buildDailyAlertEmailContent(params: {
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#FAF7F0;border:1px solid #E7E0D3;border-radius:16px;padding:14px 16px;margin-bottom:20px;">
                   <tr>
                     <td style="padding:4px 0;font-size:13px;color:#57534E;">
-                      <strong>ಬೆಳೆ / Crop:</strong> ${escapeHtml(cropDisplayKn.name)} (${escapeHtml(cropDisplayEn.subname)})
+                      <strong>ಬೆಳೆ / Crop:</strong> ${escapeHtml(cropLabelTextKn)} (${escapeHtml(cropLabelTextEn)})
                     </td>
                   </tr>
                   <tr>
@@ -501,8 +643,10 @@ function buildDailyAlertEmailContent(params: {
                   </tr>
                 </table>
 
+                ${multiCropTableHtml}
+
                 ${
-                  runnerUpMandi
+                  !hasMultipleCrops && runnerUpMandi
                     ? `<p style="margin:16px 0 0;font-size:13px;color:#4B5563;">
                         <strong>#2 ಹತ್ತಿರದ ಪ್ರತಿಸ್ಪರ್ಧಿ ಮಂಡಿ / Runner-up APMC:</strong>
                         ${escapeHtml(runnerUpMandi.market)} (${runnerUpMandi.distanceKm} km) —
@@ -724,19 +868,25 @@ export async function runDailyEmailAlertsCron(): Promise<DailyAlertsRunSummary> 
 
     try {
       const latestSaved = latestSavedByUser.get(profile.id);
-      const preferredCrop =
-        profile.preferred_crop?.trim() ||
-        profile.preferred_commodities?.[0]?.trim() ||
-        latestSaved?.commodity?.trim() ||
-        (availableCommodities.includes("Rice")
-          ? "Rice"
-          : availableCommodities[0] || "Rice");
+      const targetCrops = resolveSubscriberTargetCrops({
+        profile,
+        availableCommodities,
+        latestSavedCommodity: latestSaved?.commodity,
+      });
+      const targetCropSet = new Set(
+        targetCrops.map((crop) => crop.trim().toLowerCase())
+      );
+      const subscriberRows = rows.filter((row) =>
+        targetCropSet.has(row.commodity.trim().toLowerCase())
+      );
 
-      const resolvedCrop = availableCommodities.includes(preferredCrop)
-        ? preferredCrop
-        : availableCommodities.includes("Rice")
-          ? "Rice"
-          : availableCommodities[0] || preferredCrop;
+      if (subscriberRows.length === 0) {
+        skipped += 1;
+        console.log(
+          `[daily-alerts] Skipped: no matching mandi prices for target crops [${targetCrops.join(", ")}] (farmerId=${profile.id})`
+        );
+        continue;
+      }
 
       const origin = resolveFarmerOrigin(profile);
       const marketDistances = computeFallbackDistances(
@@ -767,29 +917,51 @@ export async function runDailyEmailAlertsCron(): Promise<DailyAlertsRunSummary> 
           ? latestSaved.hamali_per_qtl
           : DEFAULT_HAMALI_PER_QTL;
 
-      const ranked = rankMandisByNetProfit({
-        rows,
-        crop: resolvedCrop,
-        variety: "ALL",
-        quantityQtl,
-        ratePerKm,
-        hamaliPerQtl,
-        globalMaxDate: arrivalDate,
-        marketDistances,
-      });
+      const cropHighlights: Array<{
+        crop: string;
+        bestMandi: RankedMandiResult;
+        runnerUpMandi?: RankedMandiResult;
+      }> = [];
 
-      const bestMandi = ranked[0];
-      if (!bestMandi) {
+      for (const targetCrop of targetCrops) {
+        const rankedForCrop = rankMandisByNetProfit({
+          rows: subscriberRows,
+          crop: targetCrop,
+          variety: "ALL",
+          quantityQtl,
+          ratePerKm,
+          hamaliPerQtl,
+          globalMaxDate: arrivalDate,
+          marketDistances,
+        });
+        if (rankedForCrop[0]) {
+          cropHighlights.push({
+            crop: targetCrop,
+            bestMandi: rankedForCrop[0],
+            runnerUpMandi: rankedForCrop[1],
+          });
+        }
+      }
+
+      cropHighlights.sort(
+        (a, b) => b.bestMandi.netPerQtl - a.bestMandi.netPerQtl
+      );
+
+      const topHighlight = cropHighlights[0];
+      if (!topHighlight) {
         skipped += 1;
         continue;
       }
 
-      const subscriberDataDate =
-        normalizeIsoDate(bestMandi.arrivalDate) ?? arrivalDate;
+      const subscriberDataDate = cropHighlights.reduce((latest, item) => {
+        const d = normalizeIsoDate(item.bestMandi.arrivalDate);
+        return d && d > latest ? d : latest;
+      }, normalizeIsoDate(topHighlight.bestMandi.arrivalDate) ?? arrivalDate);
+
       const lastEmailedDate = normalizeIsoDate(profile.last_emailed_date);
       if (lastEmailedDate && lastEmailedDate >= subscriberDataDate) {
         console.log(
-          `[daily-alerts] Skipped: stale/already emailed date ${subscriberDataDate} (farmerId=${profile.id}, crop=${resolvedCrop}, last_emailed_date=${lastEmailedDate})`
+          `[daily-alerts] Skipped: stale/already emailed date ${subscriberDataDate} (farmerId=${profile.id}, crops=[${targetCrops.join(", ")}], last_emailed_date=${lastEmailedDate})`
         );
         skipped += 1;
         continue;
@@ -800,12 +972,14 @@ export async function runDailyEmailAlertsCron(): Promise<DailyAlertsRunSummary> 
 
       const emailContent = buildDailyAlertEmailContent({
         farmerName,
-        crop: resolvedCrop,
+        crop: topHighlight.crop,
         arrivalDate: subscriberDataDate,
         originLabel: origin.label,
         quantityQtl,
-        bestMandi,
-        runnerUpMandi: ranked[1],
+        bestMandi: topHighlight.bestMandi,
+        runnerUpMandi:
+          cropHighlights.length === 1 ? topHighlight.runnerUpMandi : undefined,
+        cropHighlights,
         appUrl,
         isTest: false,
       });

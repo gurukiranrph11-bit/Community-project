@@ -35,6 +35,8 @@ export interface FarmerProfile {
   preferred_commodities: string[];
   daily_alerts_enabled: boolean;
   last_emailed_date?: string | null;
+  last_searched_crop?: string | null;
+  alert_crops?: string[] | null;
   preferred_language: "kn" | "en";
   updated_at: string;
 }
@@ -54,7 +56,87 @@ export interface FarmerProfileUpsertInput {
   locality?: string | null;
   preferred_commodities: string[];
   daily_alerts_enabled: boolean;
+  last_searched_crop?: string | null;
+  alert_crops?: string[] | null;
   preferred_language: "kn" | "en";
+}
+
+const MAX_CROP_NAME_LENGTH = 80;
+const MAX_ALERT_CROPS_COUNT = 30;
+
+export function sanitizeCropName(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const cleaned = raw.trim().replace(/[\r\n\t]+/g, " ");
+  if (!cleaned || cleaned.length > MAX_CROP_NAME_LENGTH) return null;
+  return cleaned;
+}
+
+export function sanitizeAlertCrops(raw: unknown): string[] | null {
+  if (!Array.isArray(raw)) return null;
+  const unique = new Set<string>();
+  for (const item of raw) {
+    const cleaned = sanitizeCropName(item);
+    if (cleaned) unique.add(cleaned);
+    if (unique.size >= MAX_ALERT_CROPS_COUNT) break;
+  }
+  return unique.size > 0 ? Array.from(unique) : null;
+}
+
+export async function updateLastSearchedCrop(
+  userId: string,
+  crop: string
+): Promise<{ error: string | null }> {
+  const supabase = getSupabaseClient();
+  const cleanedCrop = sanitizeCropName(crop);
+  if (!supabase || !userId || !cleanedCrop) {
+    return { error: null };
+  }
+
+  const { error } = await supabase.from("farmer_profiles").upsert(
+    {
+      id: userId,
+      last_searched_crop: cleanedCrop,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "id" }
+  );
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  return { error: null };
+}
+
+export async function updateAlertCrops(
+  userId: string,
+  alertCrops: string[] | null
+): Promise<{ data: FarmerProfile | null; error: string | null }> {
+  const supabase = getSupabaseClient();
+  if (!supabase || !userId) {
+    return { data: null, error: "Supabase is not configured." };
+  }
+
+  const normalized = sanitizeAlertCrops(alertCrops);
+
+  const { data, error } = await supabase
+    .from("farmer_profiles")
+    .upsert(
+      {
+        id: userId,
+        alert_crops: normalized,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "id" }
+    )
+    .select("*")
+    .single();
+
+  if (error) {
+    return { data: null, error: error.message };
+  }
+
+  return { data: data as FarmerProfile, error: null };
 }
 
 export async function fetchFarmerProfile(
@@ -104,7 +186,13 @@ export async function upsertFarmerProfile(
     daily_email_alerts: resolvedDailyAlerts,
   };
   if (input.preferred_crop !== undefined) {
-    fullPayload.preferred_crop = input.preferred_crop?.trim() || null;
+    fullPayload.preferred_crop = sanitizeCropName(input.preferred_crop);
+  }
+  if (input.last_searched_crop !== undefined) {
+    fullPayload.last_searched_crop = sanitizeCropName(input.last_searched_crop);
+  }
+  if (input.alert_crops !== undefined) {
+    fullPayload.alert_crops = sanitizeAlertCrops(input.alert_crops);
   }
   if (typeof input.latitude === "number" && Number.isFinite(input.latitude)) {
     fullPayload.latitude = input.latitude;
@@ -138,6 +226,8 @@ export async function upsertFarmerProfile(
       msg.includes("taluk") ||
       msg.includes("daily_email_alerts") ||
       msg.includes("preferred_crop") ||
+      msg.includes("last_searched_crop") ||
+      msg.includes("alert_crops") ||
       msg.includes("schema cache");
 
     if (isMissingOptionalColumn) {

@@ -22,6 +22,7 @@ import {
   TrendingUp,
   Trophy,
   Truck,
+  X,
 } from "lucide-react";
 import { useAuthAndSaved } from "@/components/AuthAndSavedProvider";
 import { GlassShatterButton } from "@/components/GlassShatterButton";
@@ -44,7 +45,12 @@ import {
   reverseGeocodeNominatim,
   type OriginLocation,
 } from "@/lib/distanceEngine";
-import { upsertFarmerProfile } from "@/lib/farmer-profile";
+import {
+  sanitizeAlertCrops,
+  updateAlertCrops,
+  updateLastSearchedCrop,
+  upsertFarmerProfile,
+} from "@/lib/farmer-profile";
 import type { SavedCalculation } from "@/lib/saved-calculations";
 import { getSupabaseClient } from "@/lib/supabase";
 import { getCropImage } from "@/lib/cropImages";
@@ -172,6 +178,13 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   >("idle");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isUpdatingEmailAlerts, setIsUpdatingEmailAlerts] = useState(false);
+  const [isAlertCropsPickerOpen, setIsAlertCropsPickerOpen] = useState(false);
+  const [alertCropSearchQuery, setAlertCropSearchQuery] = useState("");
+  const [alertCropsStatus, setAlertCropsStatus] = useState<
+    "idle" | "saving" | "saved" | "error"
+  >("idle");
+  const [alertCropsMessage, setAlertCropsMessage] = useState<string | null>(null);
+  const lastPersistedCropRef = useRef<string | null>(null);
   const [testEmailStatus, setTestEmailStatus] = useState<
     "idle" | "sending" | "sent" | "error"
   >("idle");
@@ -181,6 +194,87 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     farmerProfile?.daily_email_alerts ??
     farmerProfile?.daily_alerts_enabled ??
     true;
+
+  const activeAlertCrops = useMemo(
+    () => sanitizeAlertCrops(farmerProfile?.alert_crops) ?? [],
+    [farmerProfile?.alert_crops]
+  );
+
+  const effectiveLastSearchedCrop = useMemo(
+    () => farmerProfile?.last_searched_crop?.trim() || selectedCrop,
+    [farmerProfile?.last_searched_crop, selectedCrop]
+  );
+
+  const alertTargetSummaryLabel = useMemo(() => {
+    const targets =
+      activeAlertCrops.length > 0
+        ? activeAlertCrops
+        : [effectiveLastSearchedCrop];
+    return targets
+      .map((crop) => getCropDisplay(crop, locale).name.split("•")[0]?.trim() || crop)
+      .join(", ");
+  }, [activeAlertCrops, effectiveLastSearchedCrop, locale]);
+
+  const filteredAlertCommodities = useMemo(() => {
+    const q = alertCropSearchQuery.trim().toLowerCase();
+    if (!q) return commodities;
+    return commodities.filter((commodity) => {
+      const knLabel = getCropDisplay(commodity, "kn").name.toLowerCase();
+      const enLabel = getCropDisplay(commodity, "en").name.toLowerCase();
+      return (
+        commodity.toLowerCase().includes(q) ||
+        knLabel.includes(q) ||
+        enLabel.includes(q)
+      );
+    });
+  }, [commodities, alertCropSearchQuery]);
+
+  const persistLastSearchedCrop = useCallback(
+    (commodity: string) => {
+      const cleaned = commodity.trim();
+      if (!user || !cleaned) return;
+      if (lastPersistedCropRef.current === cleaned) return;
+      lastPersistedCropRef.current = cleaned;
+
+      if (farmerProfile) {
+        setFarmerProfileState({
+          ...farmerProfile,
+          last_searched_crop: cleaned,
+        });
+      }
+
+      void updateLastSearchedCrop(user.id, cleaned).then(({ error }) => {
+        if (error) {
+          lastPersistedCropRef.current = null;
+        }
+      });
+    },
+    [farmerProfile, setFarmerProfileState, user]
+  );
+
+  // Non-blocking debounced tracking when a signed-in user searches a crop directly
+  useEffect(() => {
+    const q = cropSearchQuery.trim().toLowerCase();
+    if (!user || q.length < 2) return;
+
+    const timer = window.setTimeout(() => {
+      const exactMatch = commodities.find((commodity) => {
+        const knName = getCropDisplay(commodity, "kn").name.toLowerCase();
+        const enName = getCropDisplay(commodity, "en").name.toLowerCase();
+        return (
+          commodity.toLowerCase() === q ||
+          knName === q ||
+          enName === q ||
+          knName.split("•")[0]?.trim() === q
+        );
+      });
+      if (exactMatch) {
+        persistLastSearchedCrop(exactMatch);
+      }
+    }, 600);
+
+    return () => window.clearTimeout(timer);
+  }, [commodities, cropSearchQuery, persistLastSearchedCrop, user]);
 
   // On page load, query Supabase `mandi_prices` (paginated past 1,000 rows) for all distinct crops
   useEffect(() => {
@@ -682,6 +776,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     setSelectedResultDistrict("ALL");
     setSelectedDestinationMarket(null);
     setSaveStatus("idle");
+    persistLastSearchedCrop(commodity);
 
     setIsLoadingCrop(true);
     const liveCropRows = await fetchCropRowsFromSupabase(commodity);
@@ -825,6 +920,46 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     } finally {
       setIsUpdatingEmailAlerts(false);
     }
+  };
+
+  const handleSaveAlertCrops = async (nextCrops: string[] | null) => {
+    if (!user || alertCropsStatus === "saving") return;
+    const normalized = sanitizeAlertCrops(nextCrops);
+    const previousProfile = farmerProfile;
+
+    setAlertCropsStatus("saving");
+    setAlertCropsMessage(null);
+
+    if (farmerProfile) {
+      setFarmerProfileState({
+        ...farmerProfile,
+        alert_crops: normalized,
+      });
+    }
+
+    const { data, error } = await updateAlertCrops(user.id, normalized);
+    if (error) {
+      if (previousProfile) {
+        setFarmerProfileState(previousProfile);
+      }
+      setAlertCropsStatus("error");
+      setAlertCropsMessage(error);
+      return;
+    }
+
+    if (data) {
+      setFarmerProfileState(data);
+    }
+    setAlertCropsStatus("saved");
+    setAlertCropsMessage(t.dailyEmailAlertsCard.savedCropsFeedback);
+  };
+
+  const handleToggleAlertCrop = (crop: string) => {
+    const exists = activeAlertCrops.includes(crop);
+    const next = exists
+      ? activeAlertCrops.filter((item) => item !== crop)
+      : [...activeAlertCrops, crop];
+    void handleSaveAlertCrops(next.length > 0 ? next : null);
   };
 
   const handleSendTestEmail = async () => {
@@ -1411,7 +1546,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                     </div>
                     <p className="mt-0.5 text-xs font-medium text-stone-600">
                       {t.dailyEmailAlertsCard.subtitle(
-                        selectedCropDisplay.name,
+                        alertTargetSummaryLabel,
                         locale === "kn"
                           ? origin.districtKn || origin.labelKn
                           : origin.districtEn || origin.labelEn
@@ -1465,6 +1600,143 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                     </span>
                   </GlassShatterButton>
                 </div>
+              </div>
+
+              {/* Crop-specific alert preferences strip */}
+              <div className="mt-3.5 border-t border-amber-200/70 pt-3">
+                <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold text-stone-800 dark:text-stone-100">
+                      {t.dailyEmailAlertsCard.alertCropsLabel}:
+                    </span>
+
+                    {activeAlertCrops.length > 0 ? (
+                      <>
+                        {activeAlertCrops.map((crop) => {
+                          const label =
+                            getCropDisplay(crop, locale).name.split("•")[0]?.trim() ||
+                            crop;
+                          return (
+                            <button
+                              key={crop}
+                              type="button"
+                              disabled={alertCropsStatus === "saving"}
+                              onClick={() => handleToggleAlertCrop(crop)}
+                              aria-label={`${label} ×`}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-amber-400 bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-950 transition hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-60"
+                            >
+                              <span>{label}</span>
+                              <X className="h-3 w-3 text-amber-800" />
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          disabled={alertCropsStatus === "saving"}
+                          onClick={() => void handleSaveAlertCrops(null)}
+                          className="cursor-pointer rounded-full border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-700 transition hover:border-amber-400 hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-60"
+                        >
+                          {t.dailyEmailAlertsCard.useLastSearchedButton}
+                        </button>
+                      </>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full border border-dashed border-amber-400 bg-[#FFFDF7] px-2.5 py-1 text-[11px] font-semibold text-amber-900">
+                        {effectiveLastSearchedCrop
+                          ? getCropDisplay(effectiveLastSearchedCrop, locale).name.split("•")[0]?.trim() ||
+                            effectiveLastSearchedCrop
+                          : "—"}
+                      </span>
+                    )}
+
+                    {alertCropsStatus === "saving" && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-600">
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        {t.dailyEmailAlertsCard.savingLabel}
+                      </span>
+                    )}
+                    {alertCropsStatus === "saved" && alertCropsMessage && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                        <Check className="h-3 w-3" />
+                        {alertCropsMessage}
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-expanded={isAlertCropsPickerOpen}
+                    onClick={() => setIsAlertCropsPickerOpen((prev) => !prev)}
+                    className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 self-start rounded-full border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:self-center"
+                  >
+                    <span>
+                      {isAlertCropsPickerOpen
+                        ? t.dailyEmailAlertsCard.hideCropsButton
+                        : t.dailyEmailAlertsCard.chooseCropsButton}
+                    </span>
+                    {activeAlertCrops.length > 0 && !isAlertCropsPickerOpen && (
+                      <span className="rounded-full bg-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-950 tabular-nums">
+                        {activeAlertCrops.length}
+                      </span>
+                    )}
+                  </button>
+                </div>
+
+                <p className="mt-1.5 text-[11px] font-medium text-stone-600">
+                  {activeAlertCrops.length > 0
+                    ? t.dailyEmailAlertsCard.selectedCountLabel(activeAlertCrops.length)
+                    : effectiveLastSearchedCrop
+                      ? t.dailyEmailAlertsCard.defaultLastSearchedNote(
+                          getCropDisplay(effectiveLastSearchedCrop, locale).name.split("•")[0]?.trim() ||
+                            effectiveLastSearchedCrop
+                        )
+                      : t.dailyEmailAlertsCard.defaultNoCropNote}
+                </p>
+
+                {alertCropsStatus === "error" && alertCropsMessage && (
+                  <p className="mt-1.5 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-red-800">
+                    {alertCropsMessage}
+                  </p>
+                )}
+
+                {isAlertCropsPickerOpen && (
+                  <div className="mt-3 rounded-xl border border-amber-200/80 bg-[#FFFDF7] p-3">
+                    <div className="relative mb-2.5">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-amber-700" />
+                      <input
+                        type="search"
+                        value={alertCropSearchQuery}
+                        onChange={(e) => setAlertCropSearchQuery(e.target.value)}
+                        placeholder={t.dailyEmailAlertsCard.searchCropsPlaceholder}
+                        className="w-full rounded-lg border border-stone-200 bg-white py-1.5 pl-8 pr-3 text-xs font-medium text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+                      />
+                    </div>
+                    <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
+                      {filteredAlertCommodities.map((commodity) => {
+                        const isPicked = activeAlertCrops.includes(commodity);
+                        const label =
+                          getCropDisplay(commodity, locale).name.split("•")[0]?.trim() ||
+                          commodity;
+                        return (
+                          <button
+                            key={commodity}
+                            type="button"
+                            aria-pressed={isPicked}
+                            disabled={alertCropsStatus === "saving"}
+                            onClick={() => handleToggleAlertCrop(commodity)}
+                            className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-60 ${
+                              isPicked
+                                ? "border-amber-500 bg-amber-100 text-amber-950"
+                                : "border-stone-200 bg-white text-stone-700 hover:border-amber-300 hover:bg-amber-50/70"
+                            }`}
+                          >
+                            {isPicked && <Check className="h-3 w-3 text-amber-800" />}
+                            <span>{label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {testEmailStatus !== "idle" && testEmailMessage && (
