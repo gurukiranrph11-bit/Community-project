@@ -14,6 +14,26 @@ import fs from "node:fs";
 import path from "node:path";
 
 const DASHBOARD_URL = "https://kishanbhav.vercel.app";
+const DEFAULT_FROM_EMAIL = "KisanBhav Alerts <alerts@kishanbhav.online>";
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function normalizeIsoDate(value) {
+  if (typeof value !== "string") return null;
+  const candidate = value.trim().slice(0, 10);
+  return ISO_DATE_RE.test(candidate) ? candidate : null;
+}
+
+function resolveValidatedFromEmail() {
+  const candidate = (
+    process.env.EMAIL_FROM ||
+    process.env.RESEND_FROM_EMAIL ||
+    DEFAULT_FROM_EMAIL
+  ).trim();
+  if (!candidate || /[\r\n]/.test(candidate) || !candidate.includes("@")) {
+    throw new Error("EMAIL_FROM is invalid. Provide a valid sender address.");
+  }
+  return candidate;
+}
 
 const CROP_KANNADA_NAMES = {
   Banana: "ಬಾಳೆಹಣ್ಣು",
@@ -147,13 +167,71 @@ async function fetchAllAuthUsers(supabaseUrl, serviceKey) {
   return users;
 }
 
-async function fetchFarmerProfilesMap(supabaseUrl, serviceKey) {
-  try {
-    const rows = await supabaseGetJson(
-      supabaseUrl,
-      serviceKey,
-      "/rest/v1/farmer_profiles?select=id,email,full_name,preferred_district,preferred_commodities,daily_alerts_enabled,preferred_language"
+async function supabaseUpsertLastEmailedDate(
+  supabaseUrl,
+  serviceKey,
+  recipient,
+  latestDataDate
+) {
+  const baseUrl = supabaseUrl.replace(/\/$/, "");
+  if (recipient.hasProfile) {
+    const response = await fetch(
+      `${baseUrl}/rest/v1/farmer_profiles?id=eq.${encodeURIComponent(recipient.id)}`,
+      {
+        method: "PATCH",
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          "Content-Type": "application/json",
+          Prefer: "return=minimal",
+        },
+        body: JSON.stringify({ last_emailed_date: latestDataDate }),
+      }
     );
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(
+        `Supabase PATCH farmer_profiles failed (${response.status}): ${text}`
+      );
+    }
+    return;
+  }
+
+  const response = await fetch(
+    `${baseUrl}/rest/v1/farmer_profiles?on_conflict=id`,
+    {
+      method: "POST",
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates,return=minimal",
+      },
+      body: JSON.stringify({
+        id: recipient.id,
+        email: recipient.email,
+        full_name: recipient.full_name,
+        preferred_district: recipient.preferred_district,
+        preferred_language: recipient.preferred_language,
+        last_emailed_date: latestDataDate,
+      }),
+    }
+  );
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(
+      `Supabase POST farmer_profiles failed (${response.status}): ${text}`
+    );
+  }
+}
+
+async function fetchFarmerProfilesMap(supabaseUrl, serviceKey) {
+  const fullSelect =
+    "/rest/v1/farmer_profiles?select=id,email,full_name,preferred_district,preferred_commodities,daily_email_alerts,daily_alerts_enabled,preferred_language,last_emailed_date";
+  const legacySelect =
+    "/rest/v1/farmer_profiles?select=id,email,full_name,preferred_district,preferred_commodities,daily_alerts_enabled,preferred_language";
+
+  const toMap = (rows) => {
     const map = new Map();
     if (Array.isArray(rows)) {
       for (const row of rows) {
@@ -161,12 +239,30 @@ async function fetchFarmerProfilesMap(supabaseUrl, serviceKey) {
       }
     }
     return map;
+  };
+
+  try {
+    const rows = await supabaseGetJson(supabaseUrl, serviceKey, fullSelect);
+    return { map: toMap(rows), supportsLastEmailedDate: true };
   } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
     console.warn(
-      "Could not query farmer_profiles (continuing with auth.users):",
-      err instanceof Error ? err.message : err
+      "Could not query full farmer_profiles columns (retrying legacy schema):",
+      msg
     );
-    return new Map();
+    try {
+      const rows = await supabaseGetJson(supabaseUrl, serviceKey, legacySelect);
+      return {
+        map: toMap(rows),
+        supportsLastEmailedDate: !msg.toLowerCase().includes("last_emailed_date"),
+      };
+    } catch (legacyErr) {
+      console.warn(
+        "Could not query farmer_profiles (continuing with auth.users):",
+        legacyErr instanceof Error ? legacyErr.message : legacyErr
+      );
+      return { map: new Map(), supportsLastEmailedDate: false };
+    }
   }
 }
 
@@ -401,36 +497,45 @@ async function main() {
   ).trim();
   const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
   const resendApiKey = (process.env.RESEND_API_KEY || "").trim();
-  const resendFrom =
-    (process.env.RESEND_FROM_EMAIL || "").trim() ||
-    "KisanBhav <onboarding@resend.dev>";
+  const resendFrom = resolveValidatedFromEmail();
 
   if (!supabaseUrl || !serviceRoleKey) {
     console.warn(
       "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY. Skipping daily email alerts."
     );
+    console.log(
+      JSON.stringify({ sent: 0, skipped: 0, failed: 0, latestDataDate: null })
+    );
     return;
   }
 
-  if (!resendApiKey) {
+  if (!resendApiKey || /[\r\n]/.test(resendApiKey)) {
     console.warn(
-      "RESEND_API_KEY is not configured. Skipping daily email alerts."
+      "RESEND_API_KEY is not configured or invalid. Skipping daily email alerts."
+    );
+    console.log(
+      JSON.stringify({ sent: 0, skipped: 0, failed: 0, latestDataDate: null })
     );
     return;
   }
 
   const todayIso = getTodayIsoIST();
 
-  const [authUsers, profilesMap] = await Promise.all([
+  const [authUsers, profilesResult] = await Promise.all([
     fetchAllAuthUsers(supabaseUrl, serviceRoleKey),
     fetchFarmerProfilesMap(supabaseUrl, serviceRoleKey),
   ]);
+  const { map: profilesMap, supportsLastEmailedDate } = profilesResult;
 
   const recipientsMap = new Map();
 
   for (const authUser of authUsers) {
     const profile = profilesMap.get(authUser.id);
-    if (profile && profile.daily_alerts_enabled === false) {
+    if (
+      profile &&
+      (profile.daily_email_alerts === false ||
+        profile.daily_alerts_enabled === false)
+    ) {
       continue;
     }
 
@@ -454,11 +559,21 @@ async function main() {
         "Mandya",
       preferred_commodities: profile?.preferred_commodities || [],
       preferred_language: profile?.preferred_language || "kn",
+      last_emailed_date:
+        typeof profile?.last_emailed_date === "string"
+          ? profile.last_emailed_date.slice(0, 10)
+          : null,
+      hasProfile: Boolean(profile),
     });
   }
 
   for (const [id, profile] of profilesMap.entries()) {
-    if (profile.daily_alerts_enabled === false) continue;
+    if (
+      profile.daily_email_alerts === false ||
+      profile.daily_alerts_enabled === false
+    ) {
+      continue;
+    }
     const email = (profile.email || "").trim();
     if (!email) continue;
     const normalizedEmailKey = email.toLowerCase();
@@ -471,6 +586,11 @@ async function main() {
       preferred_district: profile.preferred_district || "Mandya",
       preferred_commodities: profile.preferred_commodities || [],
       preferred_language: profile.preferred_language || "kn",
+      last_emailed_date:
+        typeof profile.last_emailed_date === "string"
+          ? profile.last_emailed_date.slice(0, 10)
+          : null,
+      hasProfile: true,
     });
   }
 
@@ -491,15 +611,47 @@ async function main() {
     return;
   }
 
+  const latestDataDate = normalizeIsoDate(String(latestDate));
+  if (!latestDataDate) {
+    console.warn("Latest mandi_prices arrival_date is missing or invalid.");
+    console.log(
+      JSON.stringify({ sent: 0, skipped: 0, failed: 0, latestDataDate: null })
+    );
+    return;
+  }
+
   let emailsSent = 0;
+  let emailsSkipped = 0;
   let emailsFailed = 0;
 
   for (const recipient of recipients) {
+    const lastEmailedDate = normalizeIsoDate(recipient.last_emailed_date);
+    if (lastEmailedDate && lastEmailedDate >= latestDataDate) {
+      emailsSkipped += 1;
+      console.log(
+        `Skipped: stale/already emailed date ${latestDataDate} (userId=${recipient.id}, last_emailed_date=${lastEmailedDate})`
+      );
+      continue;
+    }
+
     try {
       const highlights = pickTopNetProfitMandis(recipient, allRows, todayIso);
       if (highlights.length === 0) {
+        emailsSkipped += 1;
         console.log(
-          `Skipping ${recipient.email}: no matching mandi prices for tracked crops.`
+          `Skipped: no matching mandi prices for tracked crops (userId=${recipient.id}).`
+        );
+        continue;
+      }
+
+      const subscriberDataDate =
+        normalizeIsoDate(String(highlights[0].arrivalDate || "")) ||
+        latestDataDate;
+
+      if (lastEmailedDate && lastEmailedDate >= subscriberDataDate) {
+        emailsSkipped += 1;
+        console.log(
+          `Skipped: stale/already emailed date ${subscriberDataDate} (userId=${recipient.id}, last_emailed_date=${lastEmailedDate})`
         );
         continue;
       }
@@ -507,7 +659,7 @@ async function main() {
       const { subject, text, html } = buildMorningEmail(
         recipient,
         highlights,
-        latestDate
+        subscriberDataDate
       );
 
       await sendResendEmail({
@@ -518,6 +670,23 @@ async function main() {
         text,
         html,
       });
+
+      if (supportsLastEmailedDate) {
+        try {
+          await supabaseUpsertLastEmailedDate(
+            supabaseUrl,
+            serviceRoleKey,
+            recipient,
+            subscriberDataDate
+          );
+        } catch (updateErr) {
+          console.warn(
+            `Email sent to ${recipient.email}, but failed updating last_emailed_date:`,
+            updateErr instanceof Error ? updateErr.message : updateErr
+          );
+        }
+      }
+
       emailsSent += 1;
     } catch (err) {
       emailsFailed += 1;
@@ -529,8 +698,14 @@ async function main() {
   }
 
   console.log("=== KisanBhav Daily 8:00 AM IST Email Dispatch Summary ===");
-  console.log(`Eligible Google/Auth email users : ${recipients.length}`);
-  console.log(`Emails sent / failed             : ${emailsSent} / ${emailsFailed}`);
+  console.log(
+    JSON.stringify({
+      sent: emailsSent,
+      skipped: emailsSkipped,
+      failed: emailsFailed,
+      latestDataDate,
+    })
+  );
 }
 
 main()

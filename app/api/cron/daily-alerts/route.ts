@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { runDailyEmailAlertsCron } from "@/lib/email-alerts";
 
@@ -5,7 +6,11 @@ function isAuthorizedCronRequest(request: NextRequest): boolean {
   const cronSecret = process.env.CRON_SECRET?.trim();
   if (!cronSecret) return false;
   const authHeader = request.headers.get("authorization") || "";
-  return authHeader === `Bearer ${cronSecret}`;
+  const expected = `Bearer ${cronSecret}`;
+  const a = Buffer.from(authHeader, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
 }
 
 async function handleCron(request: NextRequest) {
@@ -30,8 +35,10 @@ async function handleCron(request: NextRequest) {
       {
         sent: 0,
         skipped: 0,
-        errors: [{ farmerId: "system", reason: message }],
+        failed: 0,
+        latestDataDate: null,
         arrivalDate: null,
+        errors: [{ farmerId: "system", reason: message }],
       },
       { status: 500 }
     );

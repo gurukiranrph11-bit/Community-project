@@ -24,6 +24,7 @@ export interface AlertRecipientProfile {
   preferred_commodities?: string[] | null;
   daily_email_alerts?: boolean | null;
   daily_alerts_enabled?: boolean | null;
+  last_emailed_date?: string | null;
   preferred_language?: string | null;
   latitude?: number | null;
   longitude?: number | null;
@@ -41,8 +42,11 @@ export interface DailyAlertErrorItem {
 export interface DailyAlertsRunSummary {
   sent: number;
   skipped: number;
-  errors: DailyAlertErrorItem[];
+  failed: number;
+  latestDataDate: string | null;
   arrivalDate: string | null;
+  errors: DailyAlertErrorItem[];
+  reason?: string;
 }
 
 export interface TestAlertOverrides {
@@ -59,7 +63,22 @@ export interface TestAlertOverrides {
 }
 
 const DEFAULT_APP_URL = "https://kishanbhav.vercel.app/";
-const DEFAULT_FROM_EMAIL = "KisanBhav <onboarding@resend.dev>";
+const DEFAULT_FROM_EMAIL = "KisanBhav Alerts <alerts@kishanbhav.online>";
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function normalizeIsoDate(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const candidate = value.trim().slice(0, 10);
+  return ISO_DATE_RE.test(candidate) ? candidate : null;
+}
+
+function validateFromEmail(rawFrom: string): string {
+  const cleaned = rawFrom.trim();
+  if (!cleaned || /[\r\n]/.test(cleaned) || !cleaned.includes("@")) {
+    throw new Error("EMAIL_FROM is invalid. Provide a valid sender address.");
+  }
+  return cleaned;
+}
 
 function getSupabaseServerConfig(): {
   url: string;
@@ -126,10 +145,14 @@ export function createSupabaseAuthVerifierClient(): SupabaseClient {
 
 function getResendConfig(): { apiKey: string; fromEmail: string; appUrl: string } {
   const apiKey = process.env.RESEND_API_KEY?.trim() || "";
-  const fromEmail =
+  if (!apiKey || /[\r\n]/.test(apiKey)) {
+    throw new Error("RESEND_API_KEY is not configured or invalid on the server.");
+  }
+  const fromEmail = validateFromEmail(
     process.env.EMAIL_FROM?.trim() ||
-    process.env.RESEND_FROM_EMAIL?.trim() ||
-    DEFAULT_FROM_EMAIL;
+      process.env.RESEND_FROM_EMAIL?.trim() ||
+      DEFAULT_FROM_EMAIL
+  );
   const appUrl =
     process.env.NEXT_PUBLIC_APP_URL?.trim() || DEFAULT_APP_URL;
   return { apiKey, fromEmail, appUrl };
@@ -162,7 +185,7 @@ async function fetchLatestPublishedArrivalDate(
     .maybeSingle();
 
   if (error || !data?.arrival_date) return null;
-  return String(data.arrival_date);
+  return normalizeIsoDate(String(data.arrival_date));
 }
 
 async function fetchRecentMandiRows(
@@ -526,9 +549,6 @@ export async function deliverDailyFarmerAlert(params: {
   }
 
   const { apiKey, fromEmail } = getResendConfig();
-  if (!apiKey) {
-    throw new Error("RESEND_API_KEY is not configured.");
-  }
 
   const resend = new Resend(apiKey);
   const { data, error } = await resend.emails.send({
@@ -547,26 +567,116 @@ export async function deliverDailyFarmerAlert(params: {
 }
 
 export async function runDailyEmailAlertsCron(): Promise<DailyAlertsRunSummary> {
-  const { apiKey, appUrl } = getResendConfig();
-  if (!apiKey) {
-    throw new Error("RESEND_API_KEY is not configured.");
+  if (typeof window !== "undefined") {
+    throw new Error("runDailyEmailAlertsCron must only run on the server.");
   }
 
+  const { appUrl } = getResendConfig();
   const admin = createSupabaseAdminClient();
   const arrivalDate = await fetchLatestPublishedArrivalDate(admin);
   if (!arrivalDate) {
-    return {
+    const summary: DailyAlertsRunSummary = {
       sent: 0,
       skipped: 0,
-      errors: [{ farmerId: "system", reason: "No rows found in mandi_prices." }],
+      failed: 0,
+      latestDataDate: null,
       arrivalDate: null,
+      errors: [{ farmerId: "system", reason: "No valid arrival_date rows found in mandi_prices." }],
     };
+    console.log("[daily-alerts] summary", JSON.stringify({
+      sent: summary.sent,
+      skipped: summary.skipped,
+      failed: summary.failed,
+      latestDataDate: summary.latestDataDate,
+    }));
+    return summary;
   }
 
-  const [rows, distanceCtx, profilesResult, savedResult] = await Promise.all([
+  let hasLastEmailedColumn = true;
+  let profilesResult = await admin
+    .from("farmer_profiles")
+    .select("*")
+    .not("email", "is", null)
+    .or(`last_emailed_date.is.null,last_emailed_date.lt.${arrivalDate}`);
+
+  const errors: DailyAlertErrorItem[] = [];
+
+  if (
+    profilesResult.error &&
+    profilesResult.error.message.toLowerCase().includes("last_emailed_date")
+  ) {
+    hasLastEmailedColumn = false;
+    errors.push({
+      farmerId: "system",
+      reason:
+        "Missing column farmer_profiles.last_emailed_date; run supabase/migrations/add_last_emailed_date_to_farmer_profiles.sql to enable duplicate-email protection.",
+    });
+    profilesResult = await admin
+      .from("farmer_profiles")
+      .select("*")
+      .not("email", "is", null);
+  }
+
+  if (profilesResult.error) {
+    throw new Error(
+      `Failed loading farmer_profiles: ${profilesResult.error.message}`
+    );
+  }
+
+  const allCandidateProfiles = (profilesResult.data ?? []) as AlertRecipientProfile[];
+  const eligibleProfiles: AlertRecipientProfile[] = [];
+  let sent = 0;
+  let skipped = 0;
+  let failed = 0;
+
+  for (const profile of allCandidateProfiles) {
+    const email = profile.email?.trim() || "";
+    const optedIn =
+      (profile.daily_email_alerts ?? profile.daily_alerts_enabled ?? true) ===
+      true;
+    const lastEmailedDate = normalizeIsoDate(profile.last_emailed_date);
+
+    if (!email || !optedIn) {
+      skipped += 1;
+      continue;
+    }
+
+    if (lastEmailedDate && lastEmailedDate >= arrivalDate) {
+      console.log(
+        `[daily-alerts] Skipped: stale/already emailed date ${arrivalDate} (farmerId=${profile.id}, last_emailed_date=${lastEmailedDate})`
+      );
+      skipped += 1;
+      continue;
+    }
+
+    eligibleProfiles.push(profile);
+  }
+
+  if (eligibleProfiles.length === 0) {
+    console.log(
+      `[daily-alerts] Skipped: stale/already emailed date ${arrivalDate}`
+    );
+    const summary: DailyAlertsRunSummary = {
+      sent: 0,
+      skipped,
+      failed: 0,
+      latestDataDate: arrivalDate,
+      arrivalDate,
+      errors,
+      reason: `Skipped: stale/already emailed date ${arrivalDate}`,
+    };
+    console.log("[daily-alerts] summary", JSON.stringify({
+      sent: summary.sent,
+      skipped: summary.skipped,
+      failed: summary.failed,
+      latestDataDate: summary.latestDataDate,
+    }));
+    return summary;
+  }
+
+  const [rows, distanceCtx, savedResult] = await Promise.all([
     fetchRecentMandiRows(admin, arrivalDate),
     fetchMandiDistanceContext(admin),
-    admin.from("farmer_profiles").select("*").not("email", "is", null),
     admin
       .from("saved_calculations")
       .select(
@@ -574,12 +684,6 @@ export async function runDailyEmailAlertsCron(): Promise<DailyAlertsRunSummary> 
       )
       .order("created_at", { ascending: false }),
   ]);
-
-  if (profilesResult.error) {
-    throw new Error(
-      `Failed loading farmer_profiles: ${profilesResult.error.message}`
-    );
-  }
 
   const latestSavedByUser = new Map<
     string,
@@ -614,22 +718,9 @@ export async function runDailyEmailAlertsCron(): Promise<DailyAlertsRunSummary> 
 
   const uniqueMarkets = Array.from(new Set(rows.map((r) => r.market)));
   const availableCommodities = Array.from(new Set(rows.map((r) => r.commodity)));
-  const profiles = (profilesResult.data ?? []) as AlertRecipientProfile[];
 
-  let sent = 0;
-  let skipped = 0;
-  const errors: DailyAlertErrorItem[] = [];
-
-  for (const profile of profiles) {
+  for (const profile of eligibleProfiles) {
     const email = profile.email?.trim() || "";
-    const optedIn =
-      (profile.daily_email_alerts ?? profile.daily_alerts_enabled ?? true) ===
-      true;
-
-    if (!email || !optedIn) {
-      skipped += 1;
-      continue;
-    }
 
     try {
       const latestSaved = latestSavedByUser.get(profile.id);
@@ -693,13 +784,24 @@ export async function runDailyEmailAlertsCron(): Promise<DailyAlertsRunSummary> 
         continue;
       }
 
+      const subscriberDataDate =
+        normalizeIsoDate(bestMandi.arrivalDate) ?? arrivalDate;
+      const lastEmailedDate = normalizeIsoDate(profile.last_emailed_date);
+      if (lastEmailedDate && lastEmailedDate >= subscriberDataDate) {
+        console.log(
+          `[daily-alerts] Skipped: stale/already emailed date ${subscriberDataDate} (farmerId=${profile.id}, crop=${resolvedCrop}, last_emailed_date=${lastEmailedDate})`
+        );
+        skipped += 1;
+        continue;
+      }
+
       const farmerName =
         profile.full_name?.trim() || email.split("@")[0] || "ರೈತರೇ";
 
       const emailContent = buildDailyAlertEmailContent({
         farmerName,
         crop: resolvedCrop,
-        arrivalDate,
+        arrivalDate: subscriberDataDate,
         originLabel: origin.label,
         quantityQtl,
         bestMandi,
@@ -716,8 +818,24 @@ export async function runDailyEmailAlertsCron(): Promise<DailyAlertsRunSummary> 
         text: emailContent.text,
       });
 
+      if (hasLastEmailedColumn) {
+        const { error: updateErr } = await admin
+          .from("farmer_profiles")
+          .update({ last_emailed_date: subscriberDataDate })
+          .eq("id", profile.id);
+
+        if (updateErr) {
+          errors.push({
+            farmerId: profile.id,
+            email,
+            reason: `Email sent, but failed updating last_emailed_date: ${updateErr.message}`,
+          });
+        }
+      }
+
       sent += 1;
     } catch (err) {
+      failed += 1;
       errors.push({
         farmerId: profile.id,
         email,
@@ -726,7 +844,21 @@ export async function runDailyEmailAlertsCron(): Promise<DailyAlertsRunSummary> 
     }
   }
 
-  return { sent, skipped, errors, arrivalDate };
+  const summary: DailyAlertsRunSummary = {
+    sent,
+    skipped,
+    failed,
+    latestDataDate: arrivalDate,
+    arrivalDate,
+    errors,
+  };
+  console.log("[daily-alerts] summary", JSON.stringify({
+    sent: summary.sent,
+    skipped: summary.skipped,
+    failed: summary.failed,
+    latestDataDate: summary.latestDataDate,
+  }));
+  return summary;
 }
 
 export async function sendTestAlertForAuthenticatedUser(params: {
@@ -743,10 +875,7 @@ export async function sendTestAlertForAuthenticatedUser(params: {
   netPerQtl: number;
   totalNet: number;
 }> {
-  const { apiKey, appUrl } = getResendConfig();
-  if (!apiKey) {
-    throw new Error("RESEND_API_KEY is not configured on the server.");
-  }
+  const { appUrl } = getResendConfig();
 
   const { serviceRoleKey } = getSupabaseServerConfig();
   const db = serviceRoleKey

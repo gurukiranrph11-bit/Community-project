@@ -34,6 +34,7 @@ export interface FarmerProfile {
   locality?: string | null;
   preferred_commodities: string[];
   daily_alerts_enabled: boolean;
+  last_emailed_date?: string | null;
   preferred_language: "kn" | "en";
   updated_at: string;
 }
