@@ -180,14 +180,14 @@ export function GpsPermissionModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ type: "spring", stiffness: 360, damping: 28 }}
-            className="relative z-10 w-full max-w-md overflow-hidden rounded-3xl border-2 border-amber-300/80 bg-[#FFFDF8] p-6 text-slate-900 shadow-[0_28px_70px_rgba(17,24,39,0.28)] sm:p-7"
+            className="relative z-10 max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl border-2 border-amber-300/80 bg-[#FFFDF8] p-5 text-slate-900 shadow-[0_28px_70px_rgba(17,24,39,0.28)] sm:p-7"
           >
             {/* Top Close Button */}
             <button
               type="button"
               onClick={onClose}
               aria-label={t.auth.gpsModal.dismissAria}
-              className="absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-stone-200 bg-white text-stone-600 transition-colors hover:bg-amber-50 hover:text-amber-900"
+              className="absolute right-3.5 top-3.5 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-stone-200 bg-white text-stone-600 transition-colors hover:bg-amber-50 hover:text-amber-900"
             >
               <X className="h-4 w-4" />
             </button>
@@ -242,7 +242,7 @@ export function GpsPermissionModal({
                 type="button"
                 disabled={isLocating || isSavingManual}
                 onClick={handleRequestGps}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-white/80 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-300 px-5 py-3.5 text-xs font-extrabold text-slate-950 shadow-lg transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-65 sm:text-sm"
+                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-white/80 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-300 px-5 py-3 text-xs font-extrabold text-slate-950 shadow-lg transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-65 sm:text-sm"
               >
                 {isLocating ? (
                   <>
@@ -262,7 +262,7 @@ export function GpsPermissionModal({
                   type="button"
                   disabled={isLocating}
                   onClick={() => setShowManualPicker(true)}
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-stone-200 bg-[#F7F2EA] px-5 py-3 text-xs font-bold text-slate-800 transition-colors hover:border-amber-300 hover:bg-amber-50 disabled:opacity-60 sm:text-sm"
+                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-stone-200 bg-[#F7F2EA] px-5 py-3 text-xs font-bold text-slate-800 transition-colors hover:border-amber-300 hover:bg-amber-50 disabled:opacity-60 sm:text-sm"
                 >
                   <MapPin className="h-4 w-4 text-amber-700" />
                   <span>{t.auth.gpsModal.selectManuallyButton}</span>

@@ -249,7 +249,7 @@ function ProfileEditor({ user, initialProfile, onSaved }: ProfileEditorProps) {
       </div>
 
       {/* Name, Email, Home District */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-1.5">
           <label
             htmlFor="profile-fullname"
@@ -377,7 +377,7 @@ function ProfileEditor({ user, initialProfile, onSaved }: ProfileEditorProps) {
           {t.auth.profile.trackedCropsHint}
         </p>
 
-        <div className="grid max-h-[260px] grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-4">
+        <div className="grid max-h-[260px] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {availableCommodities.map((commodity) => {
             const selected = selectedCommodities.includes(commodity);
             const display = getCropDisplay(commodity, locale);

@@ -332,7 +332,7 @@ export default function LoginPage() {
               </span>
             </div>
 
-            <div className="mb-5 grid grid-cols-3 gap-2">
+            <div className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-3">
               {CROP_PRESETS.map((preset) => {
                 const isActive = preset.id === activePreset.id;
                 return (
@@ -340,7 +340,7 @@ export default function LoginPage() {
                     key={preset.id}
                     type="button"
                     onClick={() => setSelectedCropId(preset.id)}
-                    className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl border px-2.5 py-2.5 text-xs font-extrabold transition-all sm:text-sm ${
+                    className={`flex min-h-[44px] min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border px-2.5 py-2.5 text-xs font-extrabold transition-all sm:text-sm ${
                       isActive
                         ? "border-amber-200 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-300 text-slate-950 shadow-md"
                         : "border-white/15 bg-white/5 text-white/90 hover:border-amber-300/40 hover:bg-white/15"

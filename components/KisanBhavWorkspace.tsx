@@ -1400,7 +1400,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   const selectedCropDisplay = getCropDisplay(selectedCrop, locale);
 
   return (
-    <div className="flex flex-1 flex-col bg-[#F7F2EA] text-[#111827]">
+    <div className="flex w-full max-w-full flex-1 flex-col overflow-x-clip bg-[#F7F2EA] text-[#111827]">
       <GpsPermissionModal
         isOpen={isGpsModalOpen}
         onClose={handleGpsModalClose}
@@ -1475,11 +1475,11 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
           </div>
 
           {/* Top Executive KPI & Market Pulse Strip */}
-          <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
             {/* KPI 1: Best Market */}
-            <div className="flex items-center gap-4 rounded-2xl border border-stone-200/90 bg-white p-4 shadow-sm">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-700">
-                <Award className="h-6 w-6" />
+            <div className="flex min-w-0 items-center gap-3.5 rounded-2xl border border-stone-200/90 bg-white p-4 shadow-sm sm:gap-4">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-700 sm:h-12 sm:w-12">
+                <Award className="h-5 w-5 sm:h-6 sm:w-6" />
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-stone-500">
@@ -1490,7 +1490,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                     ? t.markets[bestMandi.market] ?? bestMandi.market
                     : "—"}
                 </p>
-                <p className="text-xs font-bold text-amber-700 tabular-nums">
+                <p className="whitespace-nowrap text-xs font-bold text-amber-700 tabular-nums">
                   {bestMandi
                     ? `${formatINR(bestMandi.netPerQtl)}${t.results.perQtlUnit} ${t.results.netProfitShort}`
                     : "—"}
@@ -1499,15 +1499,15 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
             </div>
 
             {/* KPI 2: Extra Gain Over Local Mandya APMC */}
-            <div className="flex items-center gap-4 rounded-2xl border border-stone-200/90 bg-white p-4 shadow-sm">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-500/15 text-teal-700">
-                <TrendingUp className="h-6 w-6" />
+            <div className="flex min-w-0 items-center gap-3.5 rounded-2xl border border-stone-200/90 bg-white p-4 shadow-sm sm:gap-4">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-teal-500/15 text-teal-700 sm:h-12 sm:w-12">
+                <TrendingUp className="h-5 w-5 sm:h-6 sm:w-6" />
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-stone-500">
                   {t.calculator.kpiExtraGainLabel}
                 </p>
-                <p className="text-lg font-extrabold text-teal-700 tabular-nums sm:text-xl">
+                <p className="whitespace-nowrap text-lg font-extrabold text-teal-700 tabular-nums sm:text-xl">
                   +{formatINR(extraGain.amount)}
                 </p>
                 <p className="truncate text-xs font-medium text-stone-600 tabular-nums">
@@ -1517,9 +1517,9 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
             </div>
 
             {/* KPI 3: Active Dataset & Markets */}
-            <div className="flex items-center gap-4 rounded-2xl border border-stone-200/90 bg-white p-4 shadow-sm">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-800">
-                <Database className="h-6 w-6" />
+            <div className="flex min-w-0 items-center gap-3.5 rounded-2xl border border-stone-200/90 bg-white p-4 shadow-sm sm:col-span-2 sm:gap-4 lg:col-span-1">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-800 sm:h-12 sm:w-12">
+                <Database className="h-5 w-5 sm:h-6 sm:w-6" />
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-stone-500">
@@ -1610,7 +1610,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-end lg:shrink-0 lg:self-center">
+                <div className="grid w-full grid-cols-1 gap-2.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center lg:shrink-0">
                   <button
                     type="button"
                     aria-haspopup="dialog"
@@ -1619,10 +1619,12 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                       setMaxCropsWarningVisible(false);
                       setIsAlertCropsPickerOpen(true);
                     }}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-amber-300 bg-white px-3.5 py-2 text-xs font-bold text-amber-950 shadow-2xs transition hover:border-amber-400 hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:border-amber-700/70 dark:bg-stone-800 dark:text-amber-200 dark:hover:bg-stone-700"
+                    className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-amber-300 bg-white px-4 py-2 text-xs font-bold text-amber-950 shadow-2xs transition hover:border-amber-400 hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:w-auto dark:border-amber-700/70 dark:bg-stone-800 dark:text-amber-200 dark:hover:bg-stone-700"
                   >
-                    <SlidersHorizontal className="h-3.5 w-3.5 text-amber-700 dark:text-amber-300" />
-                    <span>{t.dailyEmailAlertsCard.chooseCropsButton}</span>
+                    <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-300" />
+                    <span className="whitespace-nowrap">
+                      {t.dailyEmailAlertsCard.chooseCropsButton}
+                    </span>
                     {activeAlertCrops.length > 0 && (
                       <span className="rounded-full bg-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-950 tabular-nums dark:bg-amber-900 dark:text-amber-100">
                         {activeAlertCrops.length}/{MAX_ALERT_CROPS_COUNT}
@@ -1630,32 +1632,39 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                     )}
                   </button>
 
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={isDailyEmailAlertsEnabled}
-                    aria-label={t.dailyEmailAlertsCard.toggleAria}
-                    disabled={isUpdatingEmailAlerts}
-                    onClick={() => void handleToggleDailyEmailAlerts()}
-                    className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full border-2 p-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-60 ${
-                      isDailyEmailAlertsEnabled
-                        ? "border-amber-500 bg-gradient-to-r from-amber-400 to-orange-400"
-                        : "border-stone-300 bg-stone-200 dark:border-stone-600 dark:bg-stone-700"
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-sm transition-transform ${
+                  <div className="flex items-center justify-between gap-2.5 sm:justify-start">
+                    <span className="text-xs font-bold text-stone-700 sm:hidden dark:text-stone-200">
+                      {isDailyEmailAlertsEnabled
+                        ? t.dailyEmailAlertsCard.enabledBadge
+                        : t.dailyEmailAlertsCard.pausedBadge}
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isDailyEmailAlertsEnabled}
+                      aria-label={t.dailyEmailAlertsCard.toggleAria}
+                      disabled={isUpdatingEmailAlerts}
+                      onClick={() => void handleToggleDailyEmailAlerts()}
+                      className={`relative inline-flex h-9 w-16 shrink-0 cursor-pointer items-center rounded-full border-2 p-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-60 sm:h-8 sm:w-14 ${
                         isDailyEmailAlertsEnabled
-                          ? "translate-x-6"
-                          : "translate-x-0"
+                          ? "border-amber-500 bg-gradient-to-r from-amber-400 to-orange-400"
+                          : "border-stone-300 bg-stone-200 dark:border-stone-600 dark:bg-stone-700"
                       }`}
-                    />
-                  </button>
+                    >
+                      <span
+                        className={`inline-block h-7 w-7 transform rounded-full bg-white shadow-sm transition-transform sm:h-6 sm:w-6 ${
+                          isDailyEmailAlertsEnabled
+                            ? "translate-x-7 sm:translate-x-6"
+                            : "translate-x-0"
+                        }`}
+                      />
+                    </button>
+                  </div>
 
                   <GlassShatterButton
                     onClick={() => void handleSendTestEmail()}
                     disabled={testEmailStatus === "sending"}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-amber-400/80 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-300 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-sm transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-amber-400/80 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-300 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-sm transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                   >
                     {testEmailStatus === "sending" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1693,11 +1702,11 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
             </div>
           )}
 
-          {/* Vertical Right-Side Slide-Over Drawer for Alert Crop Selection (Max 3) */}
+          {/* Responsive Alert Crop Picker (Bottom-Sheet on Mobile, Right-Side Slide-Over Drawer on Tablet/Desktop) */}
           <AnimatePresence>
             {user && isAlertCropsPickerOpen && (
               <div
-                className="fixed inset-0 z-50 flex justify-end"
+                className="fixed inset-0 z-50 flex items-end justify-center sm:items-stretch sm:justify-end"
                 role="dialog"
                 aria-modal="true"
                 aria-label={t.dailyEmailAlertsCard.pickerTitle}
@@ -1710,16 +1719,20 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.18 }}
                   onClick={() => setIsAlertCropsPickerOpen(false)}
-                  className="fixed inset-0 cursor-default bg-slate-950/35 backdrop-blur-[2px]"
+                  className="fixed inset-0 cursor-default bg-slate-950/40 backdrop-blur-[2px]"
                 />
 
                 <motion.aside
-                  initial={{ x: "100%" }}
-                  animate={{ x: 0 }}
-                  exit={{ x: "100%" }}
+                  initial={{ y: "24%", opacity: 0.6 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: "100%", opacity: 0.4 }}
                   transition={{ type: "spring", stiffness: 360, damping: 34 }}
-                  className="relative z-10 flex h-full w-full max-w-sm flex-col border-l border-amber-200/80 bg-[#FFFDF7] shadow-2xl dark:border-stone-700 dark:bg-stone-900"
+                  className="relative z-10 flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-amber-200/80 bg-[#FFFDF7] shadow-2xl sm:h-[100dvh] sm:max-h-none sm:max-w-sm sm:rounded-none sm:border-l sm:border-t-0 dark:border-stone-700 dark:bg-stone-900"
                 >
+                  {/* Mobile drag handle indicator */}
+                  <div className="flex justify-center pt-2.5 sm:hidden" aria-hidden="true">
+                    <span className="h-1 w-10 rounded-full bg-stone-300 dark:bg-stone-600" />
+                  </div>
                   {/* Drawer Header */}
                   <div className="flex items-start justify-between gap-3 border-b border-stone-200/80 px-5 py-4 dark:border-stone-700">
                     <div className="min-w-0">
@@ -1792,7 +1805,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                   </div>
 
                   {/* Vertical Scrollable Crop List (One crop per row) */}
-                  <div className="flex-1 overflow-y-auto px-3 py-2">
+                  <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-2">
                     {filteredAlertCommodities.length > 0 ? (
                       <ul className="space-y-1">
                         {filteredAlertCommodities.map((commodity) => {
@@ -1870,7 +1883,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                   </div>
 
                   {/* Sticky Drawer Footer */}
-                  <div className="flex items-center justify-between gap-2.5 border-t border-stone-200/80 bg-[#FAF7F0] px-5 py-3.5 dark:border-stone-700 dark:bg-stone-900">
+                  <div className="flex items-center justify-between gap-2.5 border-t border-stone-200/80 bg-[#FAF7F0] px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] dark:border-stone-700 dark:bg-stone-900">
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-stone-700 tabular-nums dark:text-stone-200">
                         {t.dailyEmailAlertsCard.selectedRatioLabel(
@@ -1954,7 +1967,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
           {/* 12-Column Agri-Fintech Workspace (Independent L/R Column Scrolling on Desktop) */}
           <div className="grid grid-cols-1 items-stretch gap-6 lg:h-[calc(100vh-88px)] lg:grid-cols-12 lg:gap-8 lg:overflow-hidden">
             {/* Sleek Left Control Dock (4 cols, independently scrollable on desktop) */}
-            <aside className="space-y-5 rounded-3xl border border-stone-200/80 bg-white p-6 shadow-[0_16px_40px_rgba(17,24,39,0.06)] lg:col-span-4 lg:h-full lg:overflow-y-auto lg:pr-5">
+            <aside className="min-w-0 space-y-5 rounded-3xl border border-stone-200/80 bg-white p-4 shadow-[0_16px_40px_rgba(17,24,39,0.06)] sm:p-6 lg:col-span-4 lg:h-full lg:overflow-y-auto lg:pr-5">
               <div className="flex items-center justify-between border-b border-stone-200/80 pb-3.5">
                 <h3 className="flex items-center gap-2 text-base font-bold text-[#111827] sm:text-lg">
                   <SlidersHorizontal className="h-5 w-5 text-[#F59E0B]" />
@@ -2228,7 +2241,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
             </aside>
 
             {/* Right Results Panel (8 cols, independently scrollable on desktop): Visual Comparison Chart + Ranked APMC Cards */}
-            <div className="space-y-5 lg:col-span-8 lg:h-full lg:overflow-y-auto lg:pr-2">
+            <div className="min-w-0 space-y-5 lg:col-span-8 lg:h-full lg:overflow-y-auto lg:pr-2">
               {bestMandi ? (
                 <>
                   {/* Visual Net-Profit vs. Logistics Comparison Chart */}
@@ -2390,7 +2403,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                                 isFirst ? null : mandi.market
                               );
                             }}
-                            className={`cursor-pointer rounded-2xl border bg-white p-5 transition-all hover:shadow-md ${
+                            className={`min-w-0 max-w-full cursor-pointer rounded-2xl border bg-white p-4 transition-all hover:shadow-md sm:p-5 ${
                               isFirst
                                 ? "border-amber-300/80 border-l-4 border-l-[#F59E0B] shadow-sm"
                                 : isHotspotSelected
@@ -2465,13 +2478,13 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                                 </div>
                               </div>
 
-                              {/* Clean 3-Column Metrics */}
-                              <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-                                <div className="rounded-xl border border-stone-200/80 bg-[#F7F2EA]/65 px-3.5 py-2.5 tabular-nums">
+                              {/* Clean Metrics (Stacked rows on mobile, 3-col grid on sm+) */}
+                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
+                                <div className="flex min-w-0 items-center justify-between rounded-xl border border-stone-200/80 bg-[#F7F2EA]/65 px-3.5 py-2.5 tabular-nums sm:block">
                                   <p className="text-[11px] font-medium text-stone-500">
                                     {t.results.modalPriceLabel}
                                   </p>
-                                  <p className="mt-0.5 text-sm font-bold text-[#111827] sm:text-base">
+                                  <p className="mt-0 whitespace-nowrap text-sm font-bold text-[#111827] sm:mt-0.5 sm:text-base">
                                     {formatINR(mandi.modalPrice)}
                                     <span className="text-[11px] font-medium text-stone-500">
                                       {t.results.perQtlUnit}
@@ -2479,11 +2492,11 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                                   </p>
                                 </div>
 
-                                <div className="rounded-xl border border-amber-200/80 bg-amber-50/75 px-3.5 py-2.5 tabular-nums">
+                                <div className="flex min-w-0 items-center justify-between rounded-xl border border-amber-200/80 bg-amber-50/75 px-3.5 py-2.5 tabular-nums sm:block">
                                   <p className="text-[11px] font-medium text-amber-900/80">
                                     {t.calculator.logisticsLabel}
                                   </p>
-                                  <p className="mt-0.5 text-sm font-bold text-[#D97706] sm:text-base">
+                                  <p className="mt-0 whitespace-nowrap text-sm font-bold text-[#D97706] sm:mt-0.5 sm:text-base">
                                     -{formatINR(mandi.deductionPerQtl)}
                                     <span className="text-[11px] font-medium">
                                       {t.results.perQtlUnit}
@@ -2491,19 +2504,21 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                                   </p>
                                 </div>
 
-                                <div className="rounded-xl border border-teal-200 bg-teal-50/80 px-3.5 py-2.5 tabular-nums">
+                                <div className="flex min-w-0 items-center justify-between rounded-xl border border-teal-200 bg-teal-50/80 px-3.5 py-2.5 tabular-nums sm:block">
                                   <p className="text-[11px] font-bold text-teal-900">
                                     {t.results.netProfitShort}
                                   </p>
-                                  <p className="mt-0.5 text-sm font-black text-[#0D9488] sm:text-base">
-                                    {formatINR(mandi.netPerQtl)}
-                                    <span className="text-[11px] font-semibold">
-                                      {t.results.perQtlUnit}
-                                    </span>
-                                  </p>
-                                  <p className="text-[10px] font-bold text-stone-700">
-                                    {formatINR(mandi.totalNet)}
-                                  </p>
+                                  <div className="text-right sm:text-left">
+                                    <p className="mt-0 whitespace-nowrap text-sm font-black text-[#0D9488] sm:mt-0.5 sm:text-base">
+                                      {formatINR(mandi.netPerQtl)}
+                                      <span className="text-[11px] font-semibold">
+                                        {t.results.perQtlUnit}
+                                      </span>
+                                    </p>
+                                    <p className="whitespace-nowrap text-[10px] font-bold text-stone-700">
+                                      {formatINR(mandi.totalNet)}
+                                    </p>
+                                  </div>
                                 </div>
                               </div>
                             </div>

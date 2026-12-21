@@ -1,18 +1,21 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Bookmark,
   Loader2,
   LogIn,
   LogOut,
   MapPin,
+  Menu,
   UserCheck,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 import { useAuthAndSaved } from "@/components/AuthAndSavedProvider";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -21,6 +24,7 @@ export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { locale, setLocale, t } = useLanguage();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const {
     user,
     authLoading,
@@ -34,12 +38,22 @@ export function Navbar() {
     triggerVoiceReadout,
   } = useAuthAndSaved();
 
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isMobileMenuOpen]);
+
   // Login page provides its own centered emblem and top-right toggle
   if (pathname === "/login") {
     return null;
   }
 
   const handleSignOut = async () => {
+    setIsMobileMenuOpen(false);
     if (typeof window !== "undefined") {
       window.sessionStorage.removeItem("kisanbhav_demo_mode");
     }
@@ -57,12 +71,12 @@ export function Navbar() {
     t.auth.profile.navBadge;
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border bg-cream/95 backdrop-blur-md shadow-[0_2px_10px_rgba(27,94,32,0.06)]">
-      <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:min-h-[72px] sm:gap-4 sm:px-6 lg:flex-nowrap lg:px-8">
+    <header className="sticky top-0 z-40 w-full max-w-full overflow-x-clip border-b border-border bg-cream/95 shadow-[0_2px_10px_rgba(27,94,32,0.06)] backdrop-blur-md">
+      <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:min-h-[72px] sm:gap-3 sm:px-6 lg:px-8">
         {/* Left: Emblem Logo + Title + Desktop Region Pill */}
         <Link
           href="/"
-          className="flex min-w-0 items-center gap-2.5 sm:gap-3.5"
+          className="flex min-w-0 shrink items-center gap-2 sm:gap-3"
         >
           <Image
             src="/images/kisanbhav-logo.png"
@@ -75,7 +89,7 @@ export function Navbar() {
 
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
-              <span className="truncate text-base font-extrabold tracking-tight text-primary sm:text-xl">
+              <span className="truncate text-sm font-extrabold tracking-tight text-primary sm:text-lg lg:text-xl">
                 {t.brand.name}
               </span>
 
@@ -93,14 +107,15 @@ export function Navbar() {
           </div>
         </Link>
 
-        {/* Right: Liquid-Glass Auth / Profile Controls + Header Listen Pill + Language Toggle */}
-        <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2.5 lg:flex-nowrap">
+        {/* Right: Single-line compact mobile header (< md) + full desktop controls (md+) */}
+        <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2 lg:gap-2.5">
+          {/* Desktop/Tablet inline auth controls (hidden on < md; moved to collapsible menu) */}
           {!authLoading &&
             (user ? (
-              <>
+              <div className="hidden items-center gap-1.5 md:flex lg:gap-2">
                 <Link
                   href="/profile"
-                  className="inline-flex max-w-[180px] items-center gap-1.5 truncate rounded-full border border-amber-300/70 bg-white/85 px-2.5 py-1.5 text-xs font-bold text-slate-900 shadow-2xs backdrop-blur-md transition-colors hover:border-amber-400 hover:bg-amber-50 sm:px-3.5 sm:text-sm"
+                  className="inline-flex min-h-[40px] max-w-[150px] items-center gap-1.5 truncate rounded-full border border-amber-300/70 bg-white/85 px-3 py-1.5 text-xs font-bold text-slate-900 shadow-2xs backdrop-blur-md transition-colors hover:border-amber-400 hover:bg-amber-50 lg:max-w-[180px] lg:text-sm"
                 >
                   <UserCheck className="h-3.5 w-3.5 shrink-0 text-teal-600" />
                   <span className="truncate">{displayIdentity}</span>
@@ -115,9 +130,9 @@ export function Navbar() {
                 <button
                   type="button"
                   onClick={openDrawer}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-amber-300 bg-gradient-to-r from-amber-100 to-orange-100 px-2.5 py-1.5 text-xs font-bold text-amber-950 shadow-2xs transition-colors hover:from-amber-200 hover:to-orange-200 sm:px-3.5 sm:text-sm"
+                  className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-amber-300 bg-gradient-to-r from-amber-100 to-orange-100 px-3 py-1.5 text-xs font-bold text-amber-950 shadow-2xs transition-colors hover:from-amber-200 hover:to-orange-200 lg:text-sm"
                 >
-                  <Bookmark className="h-3.5 w-3.5 text-amber-700" />
+                  <Bookmark className="h-3.5 w-3.5 shrink-0 text-amber-700" />
                   <span className="whitespace-nowrap">
                     {t.auth.savedNavButton(savedCalculations.length)}
                   </span>
@@ -126,33 +141,43 @@ export function Navbar() {
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-stone-200 bg-white/90 px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs backdrop-blur-md transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 sm:px-3 sm:text-sm"
+                  aria-label={t.auth.signOutButton}
+                  className="inline-flex min-h-[40px] cursor-pointer items-center gap-1 rounded-full border border-stone-200 bg-white/90 px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs backdrop-blur-md transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 lg:px-3 lg:text-sm"
                 >
-                  <LogOut className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">
+                  <LogOut className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden xl:inline">
                     {t.auth.signOutButton}
                   </span>
                 </button>
-              </>
+              </div>
             ) : (
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-white/85 px-3 py-1.5 text-xs font-extrabold text-amber-950 shadow-2xs backdrop-blur-md transition-colors hover:bg-amber-50 sm:px-4 sm:text-sm"
+                className="hidden min-h-[40px] items-center gap-1.5 rounded-full border border-amber-300 bg-white/85 px-3.5 py-1.5 text-xs font-extrabold text-amber-950 shadow-2xs backdrop-blur-md transition-colors hover:bg-amber-50 md:inline-flex lg:text-sm"
               >
-                <LogIn className="h-3.5 w-3.5 text-amber-700" />
+                <LogIn className="h-3.5 w-3.5 shrink-0 text-amber-700" />
                 <span className="whitespace-nowrap">
                   {t.auth.loginNavButton}
                 </span>
               </Link>
             ))}
 
-          {/* Prominent Guided Voice Summary Pill (left of Kannada | English toggle) */}
+          {/* Prominent Guided Voice Summary Pill (compact on mobile) */}
           {pathname === "/" && hasVoiceHandler && (
             <button
               type="button"
               onClick={triggerVoiceReadout}
               aria-pressed={isVoicePlaying || isVoiceLoading}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold shadow-sm transition-all hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 sm:px-5 sm:py-2.5 sm:text-base ${
+              aria-label={
+                isVoicePlaying
+                  ? locale === "kn"
+                    ? "ನಿಲ್ಲಿಸಿ"
+                    : "Stop audio"
+                  : locale === "kn"
+                    ? "ಕೇಳಿ"
+                    : "Listen"
+              }
+              className={`inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-semibold shadow-sm transition-all hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 sm:gap-2 sm:px-4 sm:py-2 sm:text-sm lg:min-h-[44px] lg:px-5 lg:text-base ${
                 isVoicePlaying
                   ? "animate-pulse border-2 border-teal-500 bg-teal-50 text-teal-950"
                   : isVoiceLoading
@@ -162,35 +187,46 @@ export function Navbar() {
             >
               {isVoiceLoading ? (
                 <>
-                  <Loader2 className="h-5 w-5 shrink-0 animate-spin text-amber-800" />
-                  <span className="whitespace-nowrap">
-                    {locale === "kn" ? "ಲೋಡ್ ಆಗುತ್ತಿದೆ..." : "Loading..."}
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-amber-800 sm:h-5 sm:w-5" />
+                  <span className="hidden whitespace-nowrap sm:inline">
+                    {locale === "kn" ? "ಲೋಡ್..." : "Loading..."}
                   </span>
                 </>
               ) : isVoicePlaying ? (
                 <>
-                  <VolumeX className="h-5 w-5 shrink-0 text-teal-700" />
-                  <span className="whitespace-nowrap">ನಿಲ್ಲಿಸಿ • Stop</span>
+                  <VolumeX className="h-4 w-4 shrink-0 text-teal-700 sm:h-5 sm:w-5" />
+                  <span className="hidden whitespace-nowrap sm:inline">
+                    {locale === "kn" ? "ನಿಲ್ಲಿಸಿ" : "Stop"}
+                  </span>
+                  <span className="hidden whitespace-nowrap lg:inline">
+                    • {locale === "kn" ? "Stop" : "ನಿಲ್ಲಿಸಿ"}
+                  </span>
                 </>
               ) : (
                 <>
-                  <Volume2 className="h-5 w-5 shrink-0 text-amber-950" />
-                  <span className="whitespace-nowrap">ಕೇಳಿ • Listen</span>
+                  <Volume2 className="h-4 w-4 shrink-0 text-amber-950 sm:h-5 sm:w-5" />
+                  <span className="whitespace-nowrap">
+                    {locale === "kn" ? "ಕೇಳಿ" : "Listen"}
+                  </span>
+                  <span className="hidden whitespace-nowrap lg:inline">
+                    • {locale === "kn" ? "Listen" : "ಕೇಳಿ"}
+                  </span>
                 </>
               )}
             </button>
           )}
 
+          {/* Language Toggle */}
           <div
             role="group"
             aria-label={t.nav.toggleAriaLabel}
-            className="inline-flex shrink-0 items-center rounded-full border-2 border-primary/25 bg-surface p-1 shadow-sm"
+            className="inline-flex min-h-[40px] shrink-0 items-center rounded-full border-2 border-primary/25 bg-surface p-0.5 shadow-sm sm:p-1"
           >
             <button
               type="button"
               onClick={() => setLocale("kn")}
               aria-pressed={locale === "kn"}
-              className={`relative cursor-pointer rounded-full px-2 py-1 text-[11px] font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 sm:px-3.5 sm:py-1.5 sm:text-sm ${
+              className={`relative min-h-[32px] cursor-pointer rounded-full px-2 py-1 text-[11px] font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 sm:px-3 sm:py-1 sm:text-xs lg:px-3.5 lg:py-1.5 lg:text-sm ${
                 locale === "kn"
                   ? "text-slate-950"
                   : "text-slate-700 hover:text-amber-800"
@@ -203,14 +239,14 @@ export function Navbar() {
                   className="absolute inset-0 rounded-full border border-white/80 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-400 shadow-sm"
                 />
               )}
-              <span className="relative z-10 font-kannada">
+              <span className="relative z-10 whitespace-nowrap font-kannada">
                 {t.nav.kannadaLabel}
               </span>
             </button>
 
             <span
               aria-hidden="true"
-              className="mx-0.5 select-none text-xs font-medium text-border sm:mx-1"
+              className="mx-0.5 select-none text-[11px] font-medium text-border sm:mx-1"
             >
               |
             </span>
@@ -219,7 +255,7 @@ export function Navbar() {
               type="button"
               onClick={() => setLocale("en")}
               aria-pressed={locale === "en"}
-              className={`relative cursor-pointer rounded-full px-2 py-1 text-[11px] font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 sm:px-3.5 sm:py-1.5 sm:text-sm ${
+              className={`relative min-h-[32px] cursor-pointer rounded-full px-2 py-1 text-[11px] font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 sm:px-3 sm:py-1 sm:text-xs lg:px-3.5 lg:py-1.5 lg:text-sm ${
                 locale === "en"
                   ? "text-slate-950"
                   : "text-slate-700 hover:text-amber-800"
@@ -232,17 +268,105 @@ export function Navbar() {
                   className="absolute inset-0 rounded-full border border-white/80 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-400 shadow-sm"
                 />
               )}
-              <span className="relative z-10 font-jakarta">
+              <span className="relative z-10 whitespace-nowrap font-jakarta">
                 {t.nav.englishLabel}
               </span>
             </button>
           </div>
+
+          {/* Mobile Collapsible Menu Button (< md) */}
+          {!authLoading && (
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+              aria-expanded={isMobileMenuOpen}
+              aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
+              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-amber-300/80 bg-white/90 text-slate-800 shadow-2xs transition hover:bg-amber-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 md:hidden"
+            >
+              {isMobileMenuOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
+            </button>
+          )}
         </div>
       </div>
 
+      {/* Collapsible Mobile Account / Saved Menu (< md) */}
+      <AnimatePresence>
+        {isMobileMenuOpen && !authLoading && (
+          <motion.nav
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            aria-label="Mobile account navigation"
+            className="overflow-hidden border-t border-border/80 bg-[#FFFDF7] md:hidden"
+          >
+            <div className="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-3">
+              {user ? (
+                <>
+                  <Link
+                    href="/profile"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="flex min-h-[44px] items-center justify-between gap-2 rounded-xl border border-amber-300/70 bg-white px-3.5 py-2 text-sm font-bold text-slate-900 shadow-2xs"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <UserCheck className="h-4 w-4 shrink-0 text-teal-600" />
+                      <span className="truncate">{displayIdentity}</span>
+                    </span>
+                    {farmerProfile?.daily_alerts_enabled && (
+                      <span
+                        aria-hidden="true"
+                        className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500"
+                      />
+                    )}
+                  </Link>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        openDrawer();
+                      }}
+                      className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-gradient-to-r from-amber-100 to-orange-100 px-3 py-2 text-xs font-bold text-amber-950"
+                    >
+                      <Bookmark className="h-4 w-4 shrink-0 text-amber-700" />
+                      <span className="truncate">
+                        {t.auth.savedNavButton(savedCalculations.length)}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleSignOut}
+                      className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-rose-700"
+                    >
+                      <LogOut className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{t.auth.signOutButton}</span>
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <Link
+                  href="/login"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-amber-300 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-300 px-4 py-2.5 text-sm font-extrabold text-slate-950 shadow-2xs"
+                >
+                  <LogIn className="h-4 w-4 shrink-0 text-amber-950" />
+                  <span>{t.auth.loginNavButton}</span>
+                </Link>
+              )}
+            </div>
+          </motion.nav>
+        )}
+      </AnimatePresence>
+
       {/* Mobile Region Sub-bar (< lg) */}
-      <div className="border-t border-border/70 bg-cream-soft/80 px-4 py-1.5 lg:hidden">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 text-xs font-medium text-primary">
+      <div className="border-t border-border/70 bg-cream-soft/80 px-3 py-1.5 sm:px-6 lg:hidden">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 text-[11px] font-medium text-primary sm:text-xs">
           <span className="inline-flex min-w-0 items-center gap-1.5">
             <MapPin
               className="h-3.5 w-3.5 shrink-0 text-accent"
@@ -250,7 +374,7 @@ export function Navbar() {
             />
             <span className="truncate">{t.nav.regionTag}</span>
           </span>
-          <span className="shrink-0 font-semibold text-primary">
+          <span className="shrink-0 whitespace-nowrap font-semibold text-primary">
             {t.brand.stateTag}
           </span>
         </div>

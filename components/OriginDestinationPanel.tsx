@@ -373,7 +373,7 @@ export function OriginDestinationPanel({
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="flex flex-col justify-between rounded-3xl border border-amber-300/60 bg-white/90 p-5 shadow-[0_18px_45px_rgba(17,24,39,0.07)] backdrop-blur-xl sm:p-6 lg:col-span-5"
+        className="flex min-w-0 flex-col justify-between rounded-3xl border border-amber-300/60 bg-white/90 p-4 shadow-[0_18px_45px_rgba(17,24,39,0.07)] backdrop-blur-xl sm:p-6 lg:col-span-5"
       >
         <div className="space-y-4">
           {/* Header & Source Badge */}
@@ -413,7 +413,7 @@ export function OriginDestinationPanel({
             type="button"
             disabled={isLocatingGps}
             onClick={handleUseCurrentLocation}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-white/80 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-300 px-4 py-3 text-xs font-extrabold text-slate-950 shadow-md transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70 sm:text-sm"
+            className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-white/80 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-300 px-4 py-3 text-xs font-extrabold text-slate-950 shadow-md transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70 sm:text-sm"
           >
             {isLocatingGps ? (
               <>
@@ -450,7 +450,7 @@ export function OriginDestinationPanel({
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.96, y: 8 }}
                   transition={{ type: "spring", stiffness: 360, damping: 28 }}
-                  className="relative z-10 w-full max-w-md overflow-hidden rounded-3xl border-2 border-amber-300/85 bg-[#FFFDF8] p-6 text-slate-900 shadow-[0_28px_70px_rgba(17,24,39,0.28)] sm:p-7"
+                  className="relative z-10 max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl border-2 border-amber-300/85 bg-[#FFFDF8] p-5 text-slate-900 shadow-[0_28px_70px_rgba(17,24,39,0.28)] sm:p-7"
                 >
                   <button
                     type="button"
@@ -720,7 +720,7 @@ export function OriginDestinationPanel({
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-        className="flex flex-col justify-between rounded-3xl border-2 border-amber-400 bg-gradient-to-br from-amber-50 via-[#FFFDF7] to-teal-50/75 p-5 text-slate-900 shadow-xl sm:p-6 lg:col-span-7"
+        className="flex min-w-0 flex-col justify-between rounded-3xl border-2 border-amber-400 bg-gradient-to-br from-amber-50 via-[#FFFDF7] to-teal-50/75 p-4 text-slate-900 shadow-xl sm:p-6 lg:col-span-7"
       >
         {activeDestination ? (
           <AnimatePresence mode="wait">
@@ -812,22 +812,22 @@ export function OriginDestinationPanel({
                             )}
                       </span>
                     </div>
-                    <h3 className="mt-1 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
+                    <h3 className="mt-1 break-words text-xl font-black tracking-tight text-slate-900 sm:text-2xl lg:text-3xl">
                       {t.markets[activeDestination.market] ??
                         activeDestination.market}
                     </h3>
                   </div>
 
                   {/* Giant Net Take-Home Profit Box */}
-                  <div className="shrink-0 rounded-2xl border border-amber-300 bg-white/95 px-5 py-3 text-left shadow-sm sm:text-right">
+                  <div className="shrink-0 rounded-2xl border border-amber-300 bg-white/95 px-4 py-3 text-left shadow-sm sm:px-5 sm:text-right">
                     <span className="block text-[11px] font-bold text-stone-600">
                       {t.routing.netTakeHomeLabel} ({quantityQtl}{" "}
                       {t.controls.qtlUnit})
                     </span>
-                    <span className="block text-2xl font-black text-amber-700 tabular-nums sm:text-3xl">
+                    <span className="block whitespace-nowrap text-xl font-black text-amber-700 tabular-nums sm:text-2xl lg:text-3xl">
                       {formatINR(activeDestination.totalNet)}
                     </span>
-                    <span className="block text-xs font-extrabold text-teal-700 tabular-nums">
+                    <span className="block whitespace-nowrap text-xs font-extrabold text-teal-700 tabular-nums">
                       {formatINR(activeDestination.netPerQtl)}
                       {t.results.perQtlUnit}
                     </span>
@@ -835,52 +835,52 @@ export function OriginDestinationPanel({
                 </div>
 
                 {/* 4-Card Exact Formula Breakdown */}
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  <div className="rounded-2xl border border-stone-200 bg-white/90 px-3 py-2.5 tabular-nums">
-                    <p className="text-[11px] font-semibold text-stone-500">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5">
+                  <div className="min-w-0 rounded-2xl border border-stone-200 bg-white/90 px-3 py-2.5 tabular-nums">
+                    <p className="truncate text-[11px] font-semibold text-stone-500">
                       {t.routing.grossRevenueLabel}
                     </p>
-                    <p className="mt-0.5 text-sm font-extrabold text-slate-900">
+                    <p className="mt-0.5 whitespace-nowrap text-sm font-extrabold text-slate-900">
                       {formatINR(activeDestination.grossRevenue)}
                     </p>
-                    <p className="text-[10px] font-medium text-stone-500">
+                    <p className="whitespace-nowrap text-[10px] font-medium text-stone-500">
                       {formatINR(activeDestination.modalPrice)} × {quantityQtl}
                     </p>
                   </div>
 
-                  <div className="rounded-2xl border border-amber-200 bg-amber-50/80 px-3 py-2.5 tabular-nums">
-                    <p className="text-[11px] font-semibold text-amber-900/80">
+                  <div className="min-w-0 rounded-2xl border border-amber-200 bg-amber-50/80 px-3 py-2.5 tabular-nums">
+                    <p className="truncate text-[11px] font-semibold text-amber-900/80">
                       {t.routing.transportDeductionLabel}
                     </p>
-                    <p className="mt-0.5 text-sm font-extrabold text-amber-800">
+                    <p className="mt-0.5 whitespace-nowrap text-sm font-extrabold text-amber-800">
                       -{formatINR(activeDestination.transportTotal)}
                     </p>
-                    <p className="text-[10px] font-medium text-amber-900/70">
+                    <p className="whitespace-nowrap text-[10px] font-medium text-amber-900/70">
                       {activeDestination.distanceKm} {t.results.kmUnit} × ₹
                       {ratePerKm}
                     </p>
                   </div>
 
-                  <div className="rounded-2xl border border-amber-200 bg-amber-50/80 px-3 py-2.5 tabular-nums">
-                    <p className="text-[11px] font-semibold text-amber-900/80">
+                  <div className="min-w-0 rounded-2xl border border-amber-200 bg-amber-50/80 px-3 py-2.5 tabular-nums">
+                    <p className="truncate text-[11px] font-semibold text-amber-900/80">
                       {t.routing.hamaliDeductionLabel}
                     </p>
-                    <p className="mt-0.5 text-sm font-extrabold text-amber-800">
+                    <p className="mt-0.5 whitespace-nowrap text-sm font-extrabold text-amber-800">
                       -{formatINR(activeDestination.hamaliTotal)}
                     </p>
-                    <p className="text-[10px] font-medium text-amber-900/70">
+                    <p className="whitespace-nowrap text-[10px] font-medium text-amber-900/70">
                       {quantityQtl} × ₹{hamaliPerQtl}
                     </p>
                   </div>
 
-                  <div className="rounded-2xl border border-teal-200 bg-teal-50/85 px-3 py-2.5 tabular-nums">
-                    <p className="text-[11px] font-bold text-teal-900">
+                  <div className="min-w-0 rounded-2xl border border-teal-200 bg-teal-50/85 px-3 py-2.5 tabular-nums">
+                    <p className="truncate text-[11px] font-bold text-teal-900">
                       {t.results.netProfitShort}
                     </p>
-                    <p className="mt-0.5 text-sm font-black text-teal-800">
+                    <p className="mt-0.5 whitespace-nowrap text-sm font-black text-teal-800">
                       {formatINR(activeDestination.totalNet)}
                     </p>
-                    <p className="text-[10px] font-bold text-teal-700">
+                    <p className="whitespace-nowrap text-[10px] font-bold text-teal-700">
                       {formatINR(activeDestination.netPerQtl)}
                       {t.results.perQtlUnit}
                     </p>
@@ -895,7 +895,7 @@ export function OriginDestinationPanel({
                     <p className="mb-2 text-[11px] font-extrabold uppercase tracking-wide text-stone-600">
                       {t.routing.runnerUpsTitle}
                     </p>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                       {topThreeMandis.map((mandi) => {
                         const isCardActive =
                           mandi.market === activeDestination.market;
@@ -914,7 +914,7 @@ export function OriginDestinationPanel({
                                 isBest ? null : mandi.market
                               )
                             }
-                            className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-all ${
+                            className={`flex min-h-[44px] min-w-0 cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition-all ${
                               isCardActive
                                 ? "border-2 border-amber-500 bg-amber-50/90 ring-2 ring-amber-400/35 shadow-sm"
                                 : "border border-stone-200 bg-white/90 hover:border-amber-300 hover:bg-amber-50/60"
@@ -923,7 +923,7 @@ export function OriginDestinationPanel({
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
                                 <span
-                                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
                                     isCardActive
                                       ? "bg-amber-500 text-slate-950"
                                       : "bg-stone-200 text-slate-800"
@@ -935,22 +935,22 @@ export function OriginDestinationPanel({
                                   {t.markets[mandi.market] ?? mandi.market}
                                 </span>
                               </div>
-                              <p className="mt-0.5 text-[10px] font-semibold text-stone-500 tabular-nums">
+                              <p className="mt-0.5 whitespace-nowrap text-[10px] font-semibold text-stone-500 tabular-nums">
                                 {mandi.distanceKm} {t.results.kmUnit} •{" "}
                                 {formatINR(mandi.netPerQtl)}
                                 {t.results.perQtlUnit}
                               </p>
                             </div>
                             <div className="shrink-0 text-right tabular-nums">
-                              <p className="text-xs font-extrabold text-teal-800">
+                              <p className="whitespace-nowrap text-xs font-extrabold text-teal-800">
                                 {formatINR(mandi.totalNet)}
                               </p>
                               {diffFromBest > 0 ? (
-                                <p className="text-[10px] font-bold text-amber-700">
+                                <p className="whitespace-nowrap text-[10px] font-bold text-amber-700">
                                   -{formatINR(diffFromBest)}
                                 </p>
                               ) : (
-                                <p className="text-[10px] font-extrabold text-emerald-700">
+                                <p className="whitespace-nowrap text-[10px] font-extrabold text-emerald-700">
                                   {isCardActive
                                     ? t.controls.activeBadge
                                     : t.results.bestChoiceTag}
@@ -969,7 +969,7 @@ export function OriginDestinationPanel({
                     type="button"
                     disabled={saveStatus === "saving"}
                     onClick={onSaveCalculation}
-                    className={`inline-flex cursor-pointer items-center gap-2 rounded-2xl px-4 py-2 text-xs font-extrabold shadow-sm transition-transform hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-70 sm:text-sm ${
+                    className={`inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-extrabold shadow-sm transition-transform hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto sm:text-sm ${
                       saveStatus === "saved"
                         ? "border-2 border-teal-400 bg-teal-50 text-teal-900"
                         : "border-2 border-white/80 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-400 text-slate-950"
