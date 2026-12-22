@@ -1171,10 +1171,10 @@ export async function sendTestAlertForAuthenticatedUser(params: {
 }
 
 function getSupervisorEmailConfig(): string | null {
-  const raw = process.env.SUPERVISOR_EMAIL?.trim() || "";
+  const raw = process.env.KISANBHAV_ADMIN_ALERT_EMAIL?.trim() || "";
   if (!raw) return null;
   if (/[\r\n]/.test(raw) || !raw.includes("@")) {
-    throw new Error("SUPERVISOR_EMAIL is invalid on the server.");
+    throw new Error("KISANBHAV_ADMIN_ALERT_EMAIL is invalid on the server.");
   }
   return raw;
 }
@@ -1212,7 +1212,7 @@ export interface ConfirmAlertCropsResult {
 
 /**
  * Persists a user's confirmed alert crops (1–3) to public.farmer_profiles
- * and dispatches confirmation emails to both the user and SUPERVISOR_EMAIL.
+ * and dispatches confirmation emails to both the user and KISANBHAV_ADMIN_ALERT_EMAIL.
  */
 export async function confirmAlertCropsAndNotify(params: {
   userId: string;
@@ -1472,7 +1472,7 @@ export async function confirmAlertCropsAndNotify(params: {
       );
     }
   } else {
-    warnings.push("SUPERVISOR_EMAIL is not configured on the server.");
+    warnings.push("KISANBHAV_ADMIN_ALERT_EMAIL is not configured on the server.");
   }
 
   if (!userEmailSent && !supervisorEmailSent) {
