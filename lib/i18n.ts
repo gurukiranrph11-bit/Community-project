@@ -355,6 +355,11 @@ export interface Translations {
     selectedRatioLabel: (count: number, max: number) => string;
     maxCropsReachedWarning: string;
     doneButton: string;
+    confirmButton: string;
+    confirmingButton: string;
+    confirmedToast: string;
+    confirmedUserOnlyToast: string;
+    selectAtLeastOneHint: string;
     closePickerAria: string;
     noCropsFoundLabel: string;
   };
@@ -750,6 +755,13 @@ export const translations: Record<Locale, Translations> = {
       maxCropsReachedWarning:
         "ಗರಿಷ್ಠ 3 ಬೆಳೆಗಳನ್ನು ಮಾತ್ರ ಆಯ್ಕೆ ಮಾಡಬಹುದು. ಹೊಸದನ್ನು ಸೇರಿಸಲು ಒಂದನ್ನು ತೆಗೆದುಹಾಕಿ.",
       doneButton: "ಮುಗಿಯಿತು",
+      confirmButton: "ದೃಢೀಕರಿಸಿ",
+      confirmingButton: "ದೃಢೀಕರಿಸಲಾಗುತ್ತಿದೆ...",
+      confirmedToast:
+        "ದೃಢೀಕರಿಸಲಾಗಿದೆ! ನಿಮ್ಮ ಅಲರ್ಟ್‌ಗಳು ನವೀಕರಿಸಲ್ಪಟ್ಟಿವೆ ಮತ್ತು ಮೇಲ್ವಿಚಾರಕರಿಗೆ ಮಾಹಿತಿ ನೀಡಲಾಗಿದೆ.",
+      confirmedUserOnlyToast:
+        "ದೃಢೀಕರಿಸಲಾಗಿದೆ! ನಿಮ್ಮ ಅಲರ್ಟ್‌ಗಳು ನವೀಕರಿಸಲ್ಪಟ್ಟಿವೆ.",
+      selectAtLeastOneHint: "ದೃಢೀಕರಿಸಲು 1–3 ಬೆಳೆಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
       closePickerAria: "ಬೆಳೆ ಆಯ್ಕೆ ಪ್ಯಾನಲ್ ಮುಚ್ಚಿ",
       noCropsFoundLabel: "ಹೊಂದಾಣಿಕೆಯಾಗುವ ಬೆಳೆ ಕಂಡುಬಂದಿಲ್ಲ",
     },
@@ -1247,6 +1259,11 @@ export const translations: Record<Locale, Translations> = {
       maxCropsReachedWarning:
         "You can select up to 3 crops. Uncheck one to add another.",
       doneButton: "Done",
+      confirmButton: "Confirm",
+      confirmingButton: "Confirming...",
+      confirmedToast: "Confirmed! Alerts updated and supervisor notified.",
+      confirmedUserOnlyToast: "Confirmed! Your crop alerts have been updated.",
+      selectAtLeastOneHint: "Select 1–3 crops to confirm.",
       closePickerAria: "Close crop selector panel",
       noCropsFoundLabel: "No matching crops found",
     },

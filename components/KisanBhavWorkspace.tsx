@@ -181,10 +181,13 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   const [isUpdatingEmailAlerts, setIsUpdatingEmailAlerts] = useState(false);
   const [isAlertCropsPickerOpen, setIsAlertCropsPickerOpen] = useState(false);
   const [alertCropSearchQuery, setAlertCropSearchQuery] = useState("");
+  const [draftAlertCrops, setDraftAlertCrops] = useState<string[]>([]);
+  const [isConfirmingAlertCrops, setIsConfirmingAlertCrops] = useState(false);
   const [alertCropsStatus, setAlertCropsStatus] = useState<
     "idle" | "saving" | "saved" | "error"
   >("idle");
   const [alertCropsMessage, setAlertCropsMessage] = useState<string | null>(null);
+  const [confirmToastMessage, setConfirmToastMessage] = useState<string | null>(null);
   const [maxCropsWarningVisible, setMaxCropsWarningVisible] = useState(false);
   const lastPersistedCropRef = useRef<string | null>(null);
   const [testEmailStatus, setTestEmailStatus] = useState<
@@ -981,6 +984,112 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     void handleSaveAlertCrops(next.length > 0 ? next : null);
   };
 
+  const handleToggleDraftAlertCrop = (crop: string) => {
+    const exists = draftAlertCrops.includes(crop);
+    if (!exists && draftAlertCrops.length >= MAX_ALERT_CROPS_COUNT) {
+      setMaxCropsWarningVisible(true);
+      return;
+    }
+    setMaxCropsWarningVisible(false);
+    setAlertCropsStatus("idle");
+    setAlertCropsMessage(null);
+    setDraftAlertCrops((prev) =>
+      exists ? prev.filter((item) => item !== crop) : [...prev, crop]
+    );
+  };
+
+  const handleConfirmAlertCrops = async () => {
+    if (
+      !user ||
+      isConfirmingAlertCrops ||
+      draftAlertCrops.length === 0 ||
+      draftAlertCrops.length > MAX_ALERT_CROPS_COUNT
+    ) {
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setAlertCropsStatus("error");
+      setAlertCropsMessage("Supabase client unavailable.");
+      return;
+    }
+
+    setIsConfirmingAlertCrops(true);
+    setAlertCropsStatus("saving");
+    setAlertCropsMessage(null);
+    setConfirmToastMessage(null);
+
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        setAlertCropsStatus("error");
+        setAlertCropsMessage(t.dailyEmailAlertsCard.noEmailWarning);
+        return;
+      }
+
+      const res = await fetch("/api/alerts/confirm", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          alertCrops: draftAlertCrops,
+          originDistrict: origin.districtEn || farmerProfile?.preferred_district || null,
+          originLabel: locale === "kn" ? origin.labelKn : origin.labelEn,
+        }),
+      });
+
+      const payload = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        alertCrops?: string[];
+        supervisorEmailSent?: boolean;
+        profile?: typeof farmerProfile;
+      };
+
+      if (!res.ok || !payload.ok) {
+        setAlertCropsStatus("error");
+        setAlertCropsMessage(
+          payload.error || "Failed confirming alert crops. Please try again."
+        );
+        return;
+      }
+
+      if (payload.profile) {
+        setFarmerProfileState(payload.profile);
+      } else if (farmerProfile) {
+        setFarmerProfileState({
+          ...farmerProfile,
+          alert_crops: payload.alertCrops ?? draftAlertCrops,
+          daily_email_alerts: true,
+          daily_alerts_enabled: true,
+        });
+      }
+
+      setAlertCropsStatus("saved");
+      setAlertCropsMessage(null);
+      setConfirmToastMessage(
+        payload.supervisorEmailSent
+          ? t.dailyEmailAlertsCard.confirmedToast
+          : t.dailyEmailAlertsCard.confirmedUserOnlyToast
+      );
+      setMaxCropsWarningVisible(false);
+      setIsAlertCropsPickerOpen(false);
+    } catch (err) {
+      setAlertCropsStatus("error");
+      setAlertCropsMessage(
+        err instanceof Error ? err.message : "Failed confirming alert crops."
+      );
+    } finally {
+      setIsConfirmingAlertCrops(false);
+    }
+  };
+
   const handleSendTestEmail = async () => {
     if (!user || testEmailStatus === "sending") return;
     const userEmail = user.email?.trim() || farmerProfile?.email?.trim() || "";
@@ -1616,7 +1725,10 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                     aria-haspopup="dialog"
                     aria-expanded={isAlertCropsPickerOpen}
                     onClick={() => {
+                      setDraftAlertCrops(activeAlertCrops);
                       setMaxCropsWarningVisible(false);
+                      setAlertCropsStatus("idle");
+                      setAlertCropsMessage(null);
                       setIsAlertCropsPickerOpen(true);
                     }}
                     className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-amber-300 bg-white px-4 py-2 text-xs font-bold text-amber-950 shadow-2xs transition hover:border-amber-400 hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:w-auto dark:border-amber-700/70 dark:bg-stone-800 dark:text-amber-200 dark:hover:bg-stone-700"
@@ -1680,7 +1792,27 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                 </div>
               </div>
 
-              {alertCropsStatus === "error" && alertCropsMessage && (
+              {confirmToastMessage && (
+                <div
+                  role="status"
+                  className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-200"
+                >
+                  <span className="flex items-center gap-2">
+                    <Check className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+                    <span>{confirmToastMessage}</span>
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Dismiss message"
+                    onClick={() => setConfirmToastMessage(null)}
+                    className="shrink-0 cursor-pointer rounded-full p-0.5 text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-900"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {alertCropsStatus === "error" && alertCropsMessage && !isAlertCropsPickerOpen && (
                 <p className="mt-2.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800 dark:border-red-800 dark:bg-red-950/50 dark:text-red-200">
                   {alertCropsMessage}
                 </p>
@@ -1742,26 +1874,20 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                       <div className="mt-1 flex flex-wrap items-center gap-2">
                         <span
                           className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
-                            activeAlertCrops.length >= MAX_ALERT_CROPS_COUNT
+                            draftAlertCrops.length >= MAX_ALERT_CROPS_COUNT
                               ? "border border-amber-400 bg-amber-100 text-amber-950 dark:border-amber-600 dark:bg-amber-950/70 dark:text-amber-200"
                               : "border border-stone-200 bg-[#FAF7F0] text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
                           }`}
                         >
                           {t.dailyEmailAlertsCard.selectedRatioLabel(
-                            activeAlertCrops.length,
+                            draftAlertCrops.length,
                             MAX_ALERT_CROPS_COUNT
                           )}
                         </span>
-                        {alertCropsStatus === "saving" && (
+                        {isConfirmingAlertCrops && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-stone-500 dark:text-stone-400">
                             <Loader2 className="h-3 w-3 animate-spin" />
-                            {t.dailyEmailAlertsCard.savingLabel}
-                          </span>
-                        )}
-                        {alertCropsStatus === "saved" && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                            <Check className="h-3 w-3" />
-                            {t.dailyEmailAlertsCard.savedCropsFeedback}
+                            {t.dailyEmailAlertsCard.confirmingButton}
                           </span>
                         )}
                       </div>
@@ -1791,7 +1917,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                     </div>
 
                     {(maxCropsWarningVisible ||
-                      activeAlertCrops.length >= MAX_ALERT_CROPS_COUNT) && (
+                      draftAlertCrops.length >= MAX_ALERT_CROPS_COUNT) && (
                       <p className="mt-2 rounded-lg border border-amber-300/80 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900 dark:border-amber-700/70 dark:bg-amber-950/50 dark:text-amber-200">
                         {t.dailyEmailAlertsCard.maxCropsReachedWarning}
                       </p>
@@ -1809,10 +1935,10 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                     {filteredAlertCommodities.length > 0 ? (
                       <ul className="space-y-1">
                         {filteredAlertCommodities.map((commodity) => {
-                          const isPicked = activeAlertCrops.includes(commodity);
+                          const isPicked = draftAlertCrops.includes(commodity);
                           const isLimitBlocked =
                             !isPicked &&
-                            activeAlertCrops.length >= MAX_ALERT_CROPS_COUNT;
+                            draftAlertCrops.length >= MAX_ALERT_CROPS_COUNT;
                           const display = getCropDisplay(commodity, locale);
                           const cropImage = getCropImage(commodity);
                           const primaryName =
@@ -1825,9 +1951,9 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                                 role="checkbox"
                                 aria-checked={isPicked}
                                 aria-disabled={
-                                  isLimitBlocked || alertCropsStatus === "saving"
+                                  isLimitBlocked || isConfirmingAlertCrops
                                 }
-                                onClick={() => handleToggleAlertCrop(commodity)}
+                                onClick={() => handleToggleDraftAlertCrop(commodity)}
                                 className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
                                   isPicked
                                     ? "cursor-pointer border-amber-400 bg-amber-50/90 text-amber-950 dark:border-amber-600 dark:bg-amber-950/50 dark:text-amber-100"
@@ -1883,35 +2009,57 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                   </div>
 
                   {/* Sticky Drawer Footer */}
-                  <div className="flex items-center justify-between gap-2.5 border-t border-stone-200/80 bg-[#FAF7F0] px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] dark:border-stone-700 dark:bg-stone-900">
+                  <div className="flex items-center justify-between gap-3 border-t border-stone-200/80 bg-[#FAF7F0] px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] dark:border-stone-700 dark:bg-stone-900">
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-stone-700 tabular-nums dark:text-stone-200">
                         {t.dailyEmailAlertsCard.selectedRatioLabel(
-                          activeAlertCrops.length,
+                          draftAlertCrops.length,
                           MAX_ALERT_CROPS_COUNT
                         )}
                       </p>
-                      {activeAlertCrops.length > 0 && (
+                      {draftAlertCrops.length === 0 ? (
+                        <p className="mt-0.5 text-[11px] font-medium text-stone-500 dark:text-stone-400">
+                          {t.dailyEmailAlertsCard.selectAtLeastOneHint}
+                        </p>
+                      ) : activeAlertCrops.length > 0 ? (
                         <button
                           type="button"
-                          disabled={alertCropsStatus === "saving"}
+                          disabled={isConfirmingAlertCrops || alertCropsStatus === "saving"}
                           onClick={() => {
                             setMaxCropsWarningVisible(false);
-                            void handleSaveAlertCrops(null);
+                            setDraftAlertCrops([]);
+                            void handleSaveAlertCrops(null).then(() => {
+                              setIsAlertCropsPickerOpen(false);
+                            });
                           }}
                           className="mt-0.5 cursor-pointer text-[11px] font-semibold text-amber-800 underline-offset-2 hover:underline disabled:opacity-60 dark:text-amber-300"
                         >
                           {t.dailyEmailAlertsCard.useLastSearchedButton}
                         </button>
-                      )}
+                      ) : null}
                     </div>
 
                     <button
                       type="button"
-                      onClick={() => setIsAlertCropsPickerOpen(false)}
-                      className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border border-amber-400 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-300 px-5 py-2 text-xs font-extrabold text-slate-950 shadow-sm transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                      disabled={
+                        isConfirmingAlertCrops ||
+                        draftAlertCrops.length === 0 ||
+                        draftAlertCrops.length > MAX_ALERT_CROPS_COUNT
+                      }
+                      onClick={() => void handleConfirmAlertCrops()}
+                      className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-amber-400 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-300 px-5 py-2 text-xs font-extrabold text-slate-950 shadow-sm transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {t.dailyEmailAlertsCard.doneButton}
+                      {isConfirmingAlertCrops ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span>{t.dailyEmailAlertsCard.confirmingButton}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                          <span>{t.dailyEmailAlertsCard.confirmButton}</span>
+                        </>
+                      )}
                     </button>
                   </div>
                 </motion.aside>

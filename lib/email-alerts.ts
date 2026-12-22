@@ -2,6 +2,11 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
 import { KARNATAKA_DISTRICTS } from "@/data/karnatakaLocations";
 import { computeFallbackDistances } from "@/lib/distanceEngine";
+import {
+  MAX_ALERT_CROPS_COUNT,
+  sanitizeAlertCrops,
+  sanitizeCropName,
+} from "@/lib/farmer-profile";
 import { formatArrivalDate, formatINR, getCropDisplay, getTranslations } from "@/lib/i18n";
 import {
   DEFAULT_HAMALI_PER_QTL,
@@ -1162,5 +1167,324 @@ export async function sendTestAlertForAuthenticatedUser(params: {
     bestMarket: bestMandi.market,
     netPerQtl: bestMandi.netPerQtl,
     totalNet: bestMandi.totalNet,
+  };
+}
+
+function getSupervisorEmailConfig(): string | null {
+  const raw = process.env.SUPERVISOR_EMAIL?.trim() || "";
+  if (!raw) return null;
+  if (/[\r\n]/.test(raw) || !raw.includes("@")) {
+    throw new Error("SUPERVISOR_EMAIL is invalid on the server.");
+  }
+  return raw;
+}
+
+function sanitizeOptionalText(raw: unknown, maxLen = 120): string | null {
+  if (typeof raw !== "string") return null;
+  const cleaned = raw.trim().replace(/[\r\n\t]+/g, " ");
+  if (!cleaned) return null;
+  return cleaned.slice(0, maxLen);
+}
+
+function formatTimestampIST(date: Date): string {
+  try {
+    return (
+      new Intl.DateTimeFormat("en-IN", {
+        timeZone: "Asia/Kolkata",
+        dateStyle: "medium",
+        timeStyle: "medium",
+        hour12: true,
+      }).format(date) + " IST"
+    );
+  } catch {
+    return date.toISOString();
+  }
+}
+
+export interface ConfirmAlertCropsResult {
+  alertCrops: string[];
+  userEmailSent: boolean;
+  supervisorEmailSent: boolean;
+  timestampIST: string;
+  warnings: string[];
+  profile: Record<string, unknown> | null;
+}
+
+/**
+ * Persists a user's confirmed alert crops (1–3) to public.farmer_profiles
+ * and dispatches confirmation emails to both the user and SUPERVISOR_EMAIL.
+ */
+export async function confirmAlertCropsAndNotify(params: {
+  userId: string;
+  userEmail: string;
+  userName?: string | null;
+  accessToken?: string;
+  alertCrops: unknown;
+  originDistrict?: unknown;
+  originLabel?: unknown;
+}): Promise<ConfirmAlertCropsResult> {
+  if (typeof window !== "undefined") {
+    throw new Error("confirmAlertCropsAndNotify must only run on the server.");
+  }
+
+  const normalizedCrops = sanitizeAlertCrops(params.alertCrops);
+  if (!normalizedCrops || normalizedCrops.length === 0) {
+    throw new Error("Select between 1 and 3 crops before confirming.");
+  }
+  if (normalizedCrops.length > MAX_ALERT_CROPS_COUNT) {
+    throw new Error(`You can select at most ${MAX_ALERT_CROPS_COUNT} crops.`);
+  }
+
+  const { appUrl } = getResendConfig();
+  const cleanAppUrl = appUrl.endsWith("/") ? appUrl : `${appUrl}/`;
+  const supervisorEmail = getSupervisorEmailConfig();
+
+  const { serviceRoleKey } = getSupabaseServerConfig();
+  const db = serviceRoleKey
+    ? createSupabaseAdminClient()
+    : createSupabaseUserScopedClient(params.accessToken || "");
+
+  const safeOriginDistrict = sanitizeOptionalText(params.originDistrict);
+  const safeOriginLabel = sanitizeOptionalText(params.originLabel);
+  const nowIso = new Date().toISOString();
+  const timestampIST = formatTimestampIST(new Date());
+
+  // 1) Persist confirmed crops & keep daily alerts active in public.farmer_profiles
+  const fullPayload: Record<string, unknown> = {
+    id: params.userId,
+    email: params.userEmail,
+    alert_crops: normalizedCrops,
+    daily_email_alerts: true,
+    daily_alerts_enabled: true,
+    updated_at: nowIso,
+  };
+  if (params.userName) {
+    fullPayload.full_name = sanitizeOptionalText(params.userName);
+  }
+  if (safeOriginDistrict) {
+    fullPayload.preferred_district = safeOriginDistrict;
+  }
+
+  let savedProfile: Record<string, unknown> | null = null;
+  const upsertRes = await db
+    .from("farmer_profiles")
+    .upsert(fullPayload, { onConflict: "id" })
+    .select("*")
+    .single();
+
+  if (upsertRes.error) {
+    const msg = upsertRes.error.message.toLowerCase();
+    if (msg.includes("daily_email_alerts")) {
+      const fallbackPayload = { ...fullPayload };
+      delete fallbackPayload.daily_email_alerts;
+      const retry = await db
+        .from("farmer_profiles")
+        .upsert(fallbackPayload, { onConflict: "id" })
+        .select("*")
+        .single();
+      if (retry.error) {
+        throw new Error(`Failed saving alert crops: ${retry.error.message}`);
+      }
+      savedProfile = (retry.data as Record<string, unknown>) ?? null;
+    } else {
+      throw new Error(`Failed saving alert crops: ${upsertRes.error.message}`);
+    }
+  } else {
+    savedProfile = (upsertRes.data as Record<string, unknown>) ?? null;
+  }
+
+  const farmerName =
+    sanitizeOptionalText(params.userName) ||
+    sanitizeOptionalText(savedProfile?.full_name) ||
+    params.userEmail.split("@")[0] ||
+    "Farmer";
+
+  const locationDisplay =
+    safeOriginLabel ||
+    safeOriginDistrict ||
+    sanitizeOptionalText(savedProfile?.locality) ||
+    sanitizeOptionalText(savedProfile?.taluk) ||
+    sanitizeOptionalText(savedProfile?.preferred_district) ||
+    sanitizeOptionalText(savedProfile?.district) ||
+    "Not specified";
+
+  const cropsFormattedList = normalizedCrops.map((crop) => {
+    const clean = sanitizeCropName(crop) || crop;
+    const kn = getCropDisplay(clean, "kn").name.split("•")[0]?.trim() || clean;
+    const en = getCropDisplay(clean, "en").name.split("•")[0]?.trim() || clean;
+    return { kn, en, raw: clean };
+  });
+
+  // 2) Build User Confirmation Email
+  const userSubject = `KisanBhav: Daily Alerts Confirmed (${cropsFormattedList.map((c) => c.en).join(", ")})`;
+  const userText = [
+    `ನಮಸ್ಕಾರ ${farmerName} / Hello ${farmerName},`,
+    "",
+    "ನಿಮ್ಮ KisanBhav ದೈನಂದಿನ APMC ಮಂಡಿ ಬೆಲೆ ಅಲರ್ಟ್‌ಗಳು ದೃಢೀಕರಿಸಲ್ಪಟ್ಟಿವೆ ಮತ್ತು ಸಕ್ರಿಯವಾಗಿವೆ.",
+    "Your daily KisanBhav APMC mandi price alerts are confirmed and active (6:00 AM IST).",
+    "",
+    "ಆಯ್ಕೆ ಮಾಡಿದ ಬೆಳೆಗಳು / Selected Crops:",
+    ...cropsFormattedList.map((c) => `- ${c.kn} (${c.en})`),
+    "",
+    `ಸ್ಥಳ / Location: ${locationDisplay}`,
+    `ದೃಢೀಕರಿಸಿದ ಸಮಯ / Confirmed At: ${timestampIST}`,
+    "",
+    `Open KisanBhav Dashboard: ${cleanAppUrl}`,
+  ].join("\n");
+
+  const userHtml = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>${escapeHtml(userSubject)}</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#FAF7F0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Noto Sans Kannada',Arial,sans-serif;color:#1F2937;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#FAF7F0;padding:24px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#FFFFFF;border-radius:20px;border:1px solid #E5DFD2;overflow:hidden;">
+            <tr>
+              <td style="background:linear-gradient(135deg,#FEF3C7 0%,#FDE68A 60%,#FFEDD5 100%);padding:22px 24px;border-bottom:3px solid #F59E0B;">
+                <p style="margin:0;font-size:11px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#92400E;">
+                  ಕಿಸಾನ್‌ಭಾವ್ • KisanBhav Alerts Confirmed
+                </p>
+                <h1 style="margin:6px 0 2px;font-size:20px;font-weight:800;color:#111827;">
+                  ನಮಸ್ಕಾರ ${escapeHtml(farmerName)} / Hello ${escapeHtml(farmerName)}
+                </h1>
+                <p style="margin:0;font-size:13px;color:#4B5563;">
+                  ದೈನಂದಿನ ಬೆಳಿಗ್ಗೆ 6:00 ಗಂಟೆಯ APMC ಇಮೇಲ್ ಅಲರ್ಟ್‌ಗಳು ಸಕ್ರಿಯವಾಗಿವೆ • Daily 6:00 AM IST alerts active
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:22px 24px;">
+                <p style="margin:0 0 10px;font-size:13px;font-weight:700;color:#1F2937;">
+                  ಆಯ್ಕೆ ಮಾಡಿದ ಬೆಳೆಗಳು / Selected Crops (${cropsFormattedList.length}):
+                </p>
+                <ul style="margin:0 0 18px;padding-left:20px;font-size:14px;color:#111827;">
+                  ${cropsFormattedList
+                    .map(
+                      (c) =>
+                        `<li style="margin:4px 0;"><strong>${escapeHtml(c.kn)}</strong> <span style="color:#6B7280;">(${escapeHtml(c.en)})</span></li>`
+                    )
+                    .join("")}
+                </ul>
+                <div style="background-color:#FAF7F0;border:1px solid #E5DFD2;border-radius:12px;padding:12px 14px;font-size:12px;color:#4B5563;">
+                  <div><strong>ಸ್ಥಳ / Location:</strong> ${escapeHtml(locationDisplay)}</div>
+                  <div style="margin-top:4px;"><strong>ಸಮಯ / Confirmed At:</strong> ${escapeHtml(timestampIST)}</div>
+                </div>
+                <div style="margin-top:20px;text-align:center;">
+                  <a href="${escapeHtml(cleanAppUrl)}" style="display:inline-block;background:linear-gradient(90deg,#FBBF24 0%,#F59E0B 65%,#FB923C 100%);color:#111827;text-decoration:none;font-size:14px;font-weight:800;padding:12px 24px;border-radius:999px;border:1px solid #F59E0B;">
+                    KisanBhav ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ತೆರೆಯಿರಿ • Open Dashboard →
+                  </a>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td style="background-color:#FAF7F0;padding:14px 24px;border-top:1px solid #E5DFD2;text-align:center;font-size:11px;color:#6B7280;">
+                KisanBhav • You can update or pause your daily alerts anytime from the dashboard.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+  // 3) Dispatch user + supervisor emails in parallel
+  const warnings: string[] = [];
+  const userEmailPromise = deliverDailyFarmerAlert({
+    channel: "email",
+    toEmail: params.userEmail,
+    subject: userSubject,
+    html: userHtml,
+    text: userText,
+  });
+
+  const supervisorEmailPromise = supervisorEmail
+    ? (() => {
+        const supSubject = `[KisanBhav] Alert Crops Confirmed — ${farmerName} (${cropsFormattedList.map((c) => c.en).join(", ")})`;
+        const supText = [
+          "KisanBhav Supervisor Notification — Alert Preferences Confirmed",
+          "",
+          `User Name : ${farmerName}`,
+          `User Email: ${params.userEmail}`,
+          `Location  : ${locationDisplay}`,
+          `Crops (${cropsFormattedList.length}): ${cropsFormattedList.map((c) => `${c.en} (${c.kn})`).join(", ")}`,
+          `Timestamp : ${timestampIST}`,
+        ].join("\n");
+        const supHtml = `<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>${escapeHtml(supSubject)}</title></head>
+  <body style="margin:0;padding:20px;background-color:#FAF7F0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Noto Sans Kannada',Arial,sans-serif;color:#1F2937;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #E5DFD2;border-radius:16px;overflow:hidden;">
+      <tr>
+        <td style="background:#1B5E20;color:#FFFFFF;padding:16px 20px;">
+          <p style="margin:0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#FDE68A;">Supervisor Notification</p>
+          <h2 style="margin:4px 0 0;font-size:18px;font-weight:800;">User Confirmed Daily Alert Crops</h2>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:18px 20px;font-size:13px;line-height:1.6;">
+          <p style="margin:0 0 6px;"><strong>Name:</strong> ${escapeHtml(farmerName)}</p>
+          <p style="margin:0 0 6px;"><strong>Email:</strong> ${escapeHtml(params.userEmail)}</p>
+          <p style="margin:0 0 6px;"><strong>District / Location:</strong> ${escapeHtml(locationDisplay)}</p>
+          <p style="margin:0 0 6px;"><strong>Timestamp:</strong> ${escapeHtml(timestampIST)}</p>
+          <p style="margin:12px 0 6px;"><strong>Selected Crops (${cropsFormattedList.length}):</strong></p>
+          <ul style="margin:0;padding-left:20px;">
+            ${cropsFormattedList.map((c) => `<li><strong>${escapeHtml(c.en)}</strong> — ${escapeHtml(c.kn)}</li>`).join("")}
+          </ul>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+        return deliverDailyFarmerAlert({
+          channel: "email",
+          toEmail: supervisorEmail,
+          subject: supSubject,
+          html: supHtml,
+          text: supText,
+        });
+      })()
+    : null;
+
+  const userRes = await Promise.allSettled([userEmailPromise]);
+  let userEmailSent = false;
+  if (userRes[0].status === "fulfilled") {
+    userEmailSent = true;
+  } else {
+    warnings.push(
+      `User email failed: ${userRes[0].reason instanceof Error ? userRes[0].reason.message : "Unknown error"}`
+    );
+  }
+
+  let supervisorEmailSent = false;
+  if (supervisorEmailPromise) {
+    const supRes = await Promise.allSettled([supervisorEmailPromise]);
+    if (supRes[0].status === "fulfilled") {
+      supervisorEmailSent = true;
+    } else {
+      warnings.push(
+        `Supervisor email failed: ${supRes[0].reason instanceof Error ? supRes[0].reason.message : "Unknown error"}`
+      );
+    }
+  } else {
+    warnings.push("SUPERVISOR_EMAIL is not configured on the server.");
+  }
+
+  if (!userEmailSent && !supervisorEmailSent) {
+    throw new Error(warnings.join(" | ") || "Failed sending confirmation emails.");
+  }
+
+  return {
+    alertCrops: normalizedCrops,
+    userEmailSent,
+    supervisorEmailSent,
+    timestampIST,
+    warnings,
+    profile: savedProfile,
   };
 }
