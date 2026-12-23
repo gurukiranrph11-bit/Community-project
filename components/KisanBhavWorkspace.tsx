@@ -29,6 +29,7 @@ import { GlassShatterButton } from "@/components/GlassShatterButton";
 import { GpsPermissionModal } from "@/components/GpsPermissionModal";
 import { useLanguage } from "@/components/LanguageProvider";
 import { MarketVolatilityBadge } from "@/components/MarketVolatilityBadge";
+import { PriceTrendComparisonBar } from "@/components/PriceTrendComparisonBar";
 import { OriginDestinationPanel } from "@/components/OriginDestinationPanel";
 import { PinnedScrollHero } from "@/components/PinnedScrollHero";
 import { APMC_COORDINATES_MAP } from "@/data/apmcCoordinates";
@@ -54,6 +55,7 @@ import {
   upsertFarmerProfile,
 } from "@/lib/farmer-profile";
 import {
+  build7d15dTrendSeries,
   classifyCropPerishability,
   compute7dVs15dTrend,
   sanitizeTargetAlerts,
@@ -216,6 +218,14 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
 
   const selectedCropTrend = useMemo(
     () => compute7dVs15dTrend(rows, selectedCrop, globalMaxDate),
+    [rows, selectedCrop, globalMaxDate]
+  );
+
+  const selectedCropTrendSeries = useMemo(
+    () =>
+      build7d15dTrendSeries(rows, selectedCrop, {
+        globalMaxDate,
+      }),
     [rows, selectedCrop, globalMaxDate]
   );
 
@@ -383,14 +393,14 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     const names = new Set<string>([
       ...Object.keys(MARKET_DISTANCES_KM),
       ...Object.keys(APMC_COORDINATES_MAP),
-      ...Object.keys(supabaseDistances),
       ...Object.keys(supabaseMarketCoords),
+      ...Object.keys(supabaseMarketDistricts),
     ]);
     for (const r of rows) {
       if (r.market) names.add(r.market);
     }
     return Array.from(names);
-  }, [rows, supabaseDistances, supabaseMarketCoords]);
+  }, [rows, supabaseMarketCoords, supabaseMarketDistricts]);
 
   // Recompute real OSRM road distances (with automatic Haversine × 1.25 fallback) whenever Origin or Karnataka markets update
   useEffect(() => {
@@ -407,7 +417,8 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
         {
           marketDistricts: marketDistrictMap,
           dynamicCoords: supabaseMarketCoords,
-          supabaseDistances,
+          exactOriginMarketDistances: supabaseDistances,
+          originDistrict: origin.districtEn,
         }
       );
       if (!active || controller.signal.aborted) return;
@@ -424,6 +435,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   }, [
     origin.lat,
     origin.lon,
+    origin.districtEn,
     knownMarketNames,
     marketDistrictMap,
     supabaseMarketCoords,
@@ -471,6 +483,17 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
       customDistances,
     ]
   );
+
+  const marketTrendSeriesMap = useMemo(() => {
+    const map: Record<string, ReturnType<typeof build7d15dTrendSeries>> = {};
+    for (const mandi of rankedMandis) {
+      map[mandi.market] = build7d15dTrendSeries(rows, mandi.commodity, {
+        market: mandi.market,
+        globalMaxDate,
+      });
+    }
+    return map;
+  }, [rows, rankedMandis, globalMaxDate]);
 
   const availableResultDistricts = useMemo(() => {
     const set = new Set<string>();
@@ -2253,6 +2276,11 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
             todayIso={todayIso}
             selectedCrop={selectedCrop}
             priceTrend={selectedCropTrend}
+            priceTrendSeries={
+              (selectedDestinationMarket
+                ? marketTrendSeriesMap[selectedDestinationMarket]
+                : null) ?? selectedCropTrendSeries
+            }
           />
 
           {/* 12-Column Agri-Fintech Workspace (Independent L/R Column Scrolling on Desktop) */}
@@ -2819,6 +2847,17 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                                 </div>
                               </div>
                             </div>
+
+                            {/* Visible 7d vs 15d Trend Chart & Hold/Sell Decision Banner */}
+                            <PriceTrendComparisonBar
+                              crop={mandi.commodity}
+                              trend={selectedCropTrend}
+                              series={
+                                marketTrendSeriesMap[mandi.market] ??
+                                selectedCropTrendSeries
+                              }
+                              compact
+                            />
 
                             {/* Editable Custom Distance Override */}
                             <div

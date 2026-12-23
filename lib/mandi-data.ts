@@ -1,3 +1,4 @@
+import { buildOriginMarketDistanceKey } from "@/lib/distanceEngine";
 import { getSupabaseClient } from "@/lib/supabase";
 
 export interface MandiPriceRow {
@@ -343,8 +344,9 @@ export async function fetchDistinctCommoditiesFromSupabase(): Promise<{
     );
     if (commodities.length === 0) return null;
 
-    // Fetch dynamic market distances + cached coordinates from `mandi_distances`
-    const distances: Record<string, number> = { ...MARKET_DISTANCES_KM };
+    // Fetch dynamic market coordinates & exact (origin_district, market) distances from `mandi_distances`.
+    // Legacy rows without `origin_district` are NOT assumed to match arbitrary user origins.
+    const distances: Record<string, number> = {};
     const marketCoords: Record<string, { lat: number; lon: number }> = {};
     const { data: distData } = await supabase
       .from("mandi_distances")
@@ -352,13 +354,15 @@ export async function fetchDistinctCommoditiesFromSupabase(): Promise<{
 
     if (distData) {
       for (const item of distData as Record<string, unknown>[]) {
-        const mkt = String(item.market ?? "").trim();
+        const mkt = String(item.market ?? item.market_name ?? "").trim();
         const dist = String(item.district ?? "").trim();
+        const originDist = String(item.origin_district ?? "").trim();
         const km = Number.parseFloat(String(item.distance_km ?? ""));
         const lat = Number.parseFloat(String(item.latitude ?? ""));
         const lon = Number.parseFloat(String(item.longitude ?? ""));
-        if (mkt && !Number.isNaN(km)) {
-          distances[mkt] = km;
+        if (mkt && originDist && !Number.isNaN(km) && km >= 0) {
+          const exactKey = buildOriginMarketDistanceKey(originDist, mkt);
+          if (exactKey) distances[exactKey] = km;
         }
         if (mkt && dist && !marketDistricts[mkt]) {
           marketDistricts[mkt] = dist;

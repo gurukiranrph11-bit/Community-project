@@ -70,7 +70,62 @@ const DISTRICT_COORDINATES = {
   Chitradurga: [14.2251, 76.398],
   Davanagere: [14.4644, 75.9218],
   Shivamogga: [13.9299, 75.5681],
+  Belagavi: [15.8497, 74.4977],
+  Dharwad: [15.4589, 75.0078],
+  Ballari: [15.1394, 76.9214],
+  Raichur: [16.212, 77.3439],
+  Kalaburagi: [17.3297, 76.8343],
+  Vijayapura: [16.8302, 75.71],
+  Bagalkote: [16.1691, 75.6615],
+  Bidar: [17.9104, 77.5199],
+  Gadag: [15.4315, 75.6355],
+  Haveri: [14.7951, 75.3991],
+  Koppal: [15.35, 76.1548],
+  Yadgir: [16.7702, 77.1376],
+  Udupi: [13.3409, 74.7421],
+  "Dakshina Kannada": [12.9141, 74.856],
+  "Uttara Kannada": [14.8126, 74.1292],
+  Vijayanagara: [15.2689, 76.3909],
 };
+
+function normalizeDistrictName(raw) {
+  const cleaned = String(raw || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+district$/, "")
+    .replace(/\s+/g, " ");
+  const aliases = {
+    bangalore: "bengaluru urban",
+    bengaluru: "bengaluru urban",
+    "bangalore urban": "bengaluru urban",
+    "bangalore rural": "bengaluru rural",
+    "bengaluru south": "ramanagara",
+    mysore: "mysuru",
+    belgaum: "belagavi",
+    bellary: "ballari",
+    gulbarga: "kalaburagi",
+    bijapur: "vijayapura",
+    bagalkot: "bagalkote",
+    shimoga: "shivamogga",
+    tumkur: "tumakuru",
+    chikmagalur: "chikkamagaluru",
+    davangere: "davanagere",
+    chikkaballapur: "chikkaballapura",
+    chamarajnagar: "chamarajanagara",
+    ramanagar: "ramanagara",
+    yadgiri: "yadgir",
+  };
+  return aliases[cleaned] || cleaned;
+}
+
+function getDistrictCoords(rawDistrict) {
+  const key = normalizeDistrictName(rawDistrict);
+  if (!key) return null;
+  for (const [name, coords] of Object.entries(DISTRICT_COORDINATES)) {
+    if (normalizeDistrictName(name) === key) return coords;
+  }
+  return null;
+}
 
 function loadLocalEnv() {
   for (const envName of [".env.local", ".env"]) {
@@ -380,9 +435,9 @@ function resolveTargetCommodities(recipient) {
 }
 
 function pickTopNetProfitMandis(recipient, allRows, todayIso) {
-  const originDistrict = recipient.preferred_district || "Mandya";
-  const [originLat, originLon] =
-    DISTRICT_COORDINATES[originDistrict] || DISTRICT_COORDINATES.Mandya;
+  const originDistrict = recipient.preferred_district || "";
+  const originDistrictKey = normalizeDistrictName(originDistrict);
+  const originCoords = getDistrictCoords(originDistrict);
 
   const commodities = resolveTargetCommodities(recipient);
   const commodityKeys = new Set(commodities.map((c) => c.trim().toLowerCase()));
@@ -411,12 +466,21 @@ function pickTopNetProfitMandis(recipient, allRows, todayIso) {
     for (const row of activePool) {
       const dateStr = String(row.arrival_date || "").slice(0, 10);
       const modal = Number(row.modal_price || 0);
-      const [mktLat, mktLon] =
-        DISTRICT_COORDINATES[row.district] || DISTRICT_COORDINATES.Mandya;
-      const distKm =
-        String(row.district || "").toLowerCase() === originDistrict.toLowerCase()
-          ? 15
-          : haversineRoadKm(originLat, originLon, mktLat, mktLon);
+      const rowDistrictKey = normalizeDistrictName(row.district);
+      let distKm = 95;
+      if (originDistrictKey && rowDistrictKey && originDistrictKey === rowDistrictKey) {
+        distKm = 14;
+      } else {
+        const mktCoords = getDistrictCoords(row.district);
+        if (originCoords && mktCoords) {
+          distKm = haversineRoadKm(
+            originCoords[0],
+            originCoords[1],
+            mktCoords[0],
+            mktCoords[1]
+          );
+        }
+      }
       const gross = modal * defaultQty;
       const deductions = distKm * defaultRatePerKm + defaultQty * defaultHamaliPerQtl;
       const netPerQtl = Math.round((gross - deductions) / defaultQty);

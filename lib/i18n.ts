@@ -116,6 +116,15 @@ export interface Translations {
     leftDestinationLabel: string;
     leftDestinationAutoTag: string;
     leftDestinationProfitTag: string;
+    extraProfitWorthIt: (diffProfit: string, diffKm: number) => string;
+    nearestSavesFuel: (loss: string) => string;
+    shareWhatsAppButton: string;
+    printSlipButton: string;
+    printSlipTitle: string;
+    perishabilityLabel: string;
+    perishabilityHigh: string;
+    perishabilityMedium: string;
+    perishabilityLow: string;
     voiceSummaryChunks: (params: {
       farmerName: string;
       totalCommodities: number;
@@ -214,6 +223,14 @@ export interface Translations {
     trendLower: string;
     trendSteady: string;
     sellNowHighPerishability: string;
+    partialHistoryNote: string;
+    decisionSellNow: string;
+    decisionHoldWait: string;
+    decisionStable: string;
+    decisionReasonHighPerish: string;
+    decisionReasonHigher: string;
+    decisionReasonLower: string;
+    decisionReasonSteady: string;
   };
   footer: {
     builtFor: string;
@@ -508,6 +525,17 @@ export const translations: Record<Locale, Translations> = {
       leftDestinationLabel: "ಗಮ್ಯಸ್ಥಾನ (To)",
       leftDestinationAutoTag: "#1 ಅತಿ ಹೆಚ್ಚು ಲಾಭ • ಸ್ವಯಂ-ಆಯ್ಕೆ",
       leftDestinationProfitTag: "ಅತಿ ಹೆಚ್ಚು ಲಾಭ",
+      extraProfitWorthIt: (diffProfit, diffKm) =>
+        `+${diffProfit} ಹೆಚ್ಚು ಲಾಭ (+${diffKm} ಕಿ.ಮೀ ದೂರ) — ಲಾಭದಾಯಕ`,
+      nearestSavesFuel: (loss) =>
+        `ಹತ್ತಿರದ ಮಾರುಕಟ್ಟೆಯಲ್ಲಿ ${loss} ಉಳಿತಾಯ — ಇಲ್ಲೇ ಮಾರಾಟ ಮಾಡಿ`,
+      shareWhatsAppButton: "ವಾಟ್ಸಾಪ್‌ನಲ್ಲಿ ಹಂಚಿಕೊಳ್ಳಿ",
+      printSlipButton: "ಪ್ರಿಂಟ್ / PDF ಸ್ಲಿಪ್",
+      printSlipTitle: "ಕಿಸಾನ್‌ಭಾವ್ APMC ಲಾಭ ಅಂದಾಜು ಸ್ಲಿಪ್",
+      perishabilityLabel: "ಬಾಳಿಕೆ",
+      perishabilityHigh: "ಹೆಚ್ಚು (1–3 ದಿನಗಳು)",
+      perishabilityMedium: "ಮಧ್ಯಮ (ವಾರಗಳು)",
+      perishabilityLow: "ಕಡಿಮೆ (ತಿಂಗಳುಗಳು)",
       voiceSummaryChunks: ({
         farmerName,
         totalCommodities,
@@ -617,6 +645,18 @@ export const translations: Record<Locale, Translations> = {
       trendSteady: "ಸ್ಥಿರವಾಗಿದೆ",
       sellNowHighPerishability:
         "ಈಗಲೇ ಮಾರಾಟ ಮಾಡಿ — ಹತ್ತಿರದ ಮಾರುಕಟ್ಟೆ ಹೋಲಿಸಿ",
+      partialHistoryNote: "ಲಭ್ಯವಿರುವ ಹಿಂದಿನ ದರಗಳನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ",
+      decisionSellNow: "ಈಗಲೇ ಮಾರಾಟ ಮಾಡಿ",
+      decisionHoldWait: "ನಿರೀಕ್ಷಿಸಿ / ಇಟ್ಟುಕೊಳ್ಳಿ",
+      decisionStable: "ಸ್ಥಿರವಾಗಿದೆ",
+      decisionReasonHighPerish:
+        "ಬೇಗನೆ ಹಾಳಾಗುವ ಬೆಳೆ — ಹೆಚ್ಚು ದಿನ ಸಂಗ್ರಹಿಸಬೇಡಿ.",
+      decisionReasonHigher:
+        "7 ದಿನದ ಸರಾಸರಿ 15 ದಿನಕ್ಕಿಂತ ಹೆಚ್ಚಾಗಿದೆ — ಮಾರಾಟಕ್ಕೆ ಉತ್ತಮ ಸಮಯ.",
+      decisionReasonLower:
+        "7 ದಿನದ ಸರಾಸರಿ 15 ದಿನಕ್ಕಿಂತ ಕಡಿಮೆಯಾಗಿದೆ — ಸಂಗ್ರಹ ಯೋಗ್ಯ ಬೆಳೆ ಕಾಯಬಹುದು.",
+      decisionReasonSteady:
+        "7 ದಿನ ಮತ್ತು 15 ದಿನಗಳ ಸರಾಸರಿ ದರ ಸ್ಥಿರವಾಗಿದೆ.",
     },
     footer: {
       builtFor: "ಕಿಸಾನ್‌ಭಾವ್ • ಕರ್ನಾಟಕದ ರೈತರಿಗಾಗಿ ನಿರ್ಮಿಸಲಾಗಿದೆ",
@@ -1034,6 +1074,17 @@ export const translations: Record<Locale, Translations> = {
       leftDestinationLabel: "Destination (To)",
       leftDestinationAutoTag: "Auto-Locked #1",
       leftDestinationProfitTag: "Highest Net Profit",
+      extraProfitWorthIt: (diffProfit, diffKm) =>
+        `+${diffProfit} net profit for +${diffKm} km drive — Worth it`,
+      nearestSavesFuel: (loss) =>
+        `Nearest mandi saves ${loss} after fuel — Stay closer`,
+      shareWhatsAppButton: "Share on WhatsApp",
+      printSlipButton: "Print / PDF Slip",
+      printSlipTitle: "KisanBhav APMC Profit Estimate Slip",
+      perishabilityLabel: "Shelf life",
+      perishabilityHigh: "High (1–3 days)",
+      perishabilityMedium: "Medium (weeks)",
+      perishabilityLow: "Low (months)",
       voiceSummaryChunks: ({
         farmerName,
         totalCommodities,
@@ -1143,6 +1194,18 @@ export const translations: Record<Locale, Translations> = {
       trendLower: "Lower",
       trendSteady: "Steady",
       sellNowHighPerishability: "Sell Now — Compare Nearest Mandis",
+      partialHistoryNote: "Showing available historical data",
+      decisionSellNow: "Sell Now",
+      decisionHoldWait: "Hold / Wait",
+      decisionStable: "Stable",
+      decisionReasonHighPerish:
+        "Perishable crop — avoid holding past shelf life.",
+      decisionReasonHigher:
+        "7d avg is above 15d avg — favorable selling window.",
+      decisionReasonLower:
+        "7d avg is below 15d avg — storable crop may wait for rebound.",
+      decisionReasonSteady:
+        "7d and 15d average prices are steady.",
     },
     footer: {
       builtFor: "KisanBhav • Built for Karnataka Farmers",

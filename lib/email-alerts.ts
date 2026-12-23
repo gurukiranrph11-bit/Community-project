@@ -1,7 +1,10 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
 import { KARNATAKA_DISTRICTS } from "@/data/karnatakaLocations";
-import { computeFallbackDistances } from "@/lib/distanceEngine";
+import {
+  buildOriginMarketDistanceKey,
+  computeFallbackDistances,
+} from "@/lib/distanceEngine";
 import {
   MAX_ALERT_CROPS_COUNT,
   sanitizeAlertCrops,
@@ -241,30 +244,29 @@ async function fetchRecentMandiRows(
 }
 
 async function fetchMandiDistanceContext(admin: SupabaseClient): Promise<{
-  supabaseDistances: Record<string, number>;
+  exactOriginMarketDistances: Record<string, number>;
   marketDistricts: Record<string, string>;
   dynamicCoords: Record<string, { lat: number; lon: number }>;
 }> {
-  const { data } = await admin
-    .from("mandi_distances")
-    .select("market, district, distance_from_mandya_km, latitude, longitude");
+  const { data } = await admin.from("mandi_distances").select("*");
 
-  const supabaseDistances: Record<string, number> = {};
+  const exactOriginMarketDistances: Record<string, number> = {};
   const marketDistricts: Record<string, string> = {};
   const dynamicCoords: Record<string, { lat: number; lon: number }> = {};
 
   for (const raw of (data ?? []) as Record<string, unknown>[]) {
-    const market = typeof raw.market === "string" ? raw.market.trim() : "";
+    const market = String(raw.market ?? raw.market_name ?? "").trim();
     if (!market) continue;
 
     if (typeof raw.district === "string" && raw.district.trim()) {
       marketDistricts[market] = raw.district.trim();
     }
-    if (
-      typeof raw.distance_from_mandya_km === "number" &&
-      Number.isFinite(raw.distance_from_mandya_km)
-    ) {
-      supabaseDistances[market] = raw.distance_from_mandya_km;
+    const originDistrict =
+      typeof raw.origin_district === "string" ? raw.origin_district.trim() : "";
+    const km = Number.parseFloat(String(raw.distance_km ?? ""));
+    if (originDistrict && Number.isFinite(km) && km >= 0) {
+      const exactKey = buildOriginMarketDistanceKey(originDistrict, market);
+      if (exactKey) exactOriginMarketDistances[exactKey] = km;
     }
     if (
       typeof raw.latitude === "number" &&
@@ -276,7 +278,7 @@ async function fetchMandiDistanceContext(admin: SupabaseClient): Promise<{
     }
   }
 
-  return { supabaseDistances, marketDistricts, dynamicCoords };
+  return { exactOriginMarketDistances, marketDistricts, dynamicCoords };
 }
 
 function resolveFarmerOrigin(
@@ -919,7 +921,8 @@ export async function runDailyEmailAlertsCron(): Promise<DailyAlertsRunSummary> 
             ...Object.fromEntries(rows.map((r) => [r.market, r.district])),
           },
           dynamicCoords: distanceCtx.dynamicCoords,
-          supabaseDistances: distanceCtx.supabaseDistances,
+          exactOriginMarketDistances: distanceCtx.exactOriginMarketDistances,
+          originDistrict: origin.districtEn,
         }
       );
 
@@ -1326,7 +1329,8 @@ export async function sendTestAlertForAuthenticatedUser(params: {
         ...Object.fromEntries(rows.map((r) => [r.market, r.district])),
       },
       dynamicCoords: distanceCtx.dynamicCoords,
-      supabaseDistances: distanceCtx.supabaseDistances,
+      exactOriginMarketDistances: distanceCtx.exactOriginMarketDistances,
+      originDistrict: origin.districtEn,
     }
   );
 

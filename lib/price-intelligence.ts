@@ -273,6 +273,162 @@ export function compute7dVs15dTrend(
   };
 }
 
+export interface PriceTrendSeriesPoint {
+  date: string;
+  modalPrice: number;
+}
+
+export interface PriceTrendSeries {
+  points: PriceTrendSeriesPoint[];
+  distinctDays: number;
+  hasLessThan15Days: boolean;
+  avg7d: number;
+  avg15d: number;
+  diffAmount: number;
+  diffPct: number;
+  direction: TrendDirection;
+  anchorDate: string;
+}
+
+export type SellHoldDecision =
+  | "sell-now-perishable"
+  | "sell-now"
+  | "hold-wait"
+  | "stable";
+
+/**
+ * Builds up to a 15-day daily modal price series (NO 30-day window) for a crop
+ * and optional specific APMC market. Never hides sparse history — returns even
+ * 1+ historical points with `hasLessThan15Days = distinctDays < 15`.
+ */
+export function build7d15dTrendSeries(
+  rows: MandiPriceRow[],
+  crop: string,
+  options: { market?: string; globalMaxDate?: string | null } = {}
+): PriceTrendSeries | null {
+  const targetCrop = crop.trim().toLowerCase();
+  const targetMarket = options.market?.trim().toLowerCase() || "";
+
+  const validCropRows = rows.filter(
+    (r) =>
+      r.commodity.trim().toLowerCase() === targetCrop &&
+      typeof r.modalPrice === "number" &&
+      Number.isFinite(r.modalPrice) &&
+      r.modalPrice > 0 &&
+      ISO_DATE_RE.test(r.arrivalDate)
+  );
+  if (validCropRows.length === 0) return null;
+
+  const marketRows = targetMarket
+    ? validCropRows.filter(
+        (r) => r.market.trim().toLowerCase() === targetMarket
+      )
+    : [];
+
+  // Use market-specific rows when available; if sparse (< 2 dates), fall back to crop-wide history
+  const distinctMarketDates = new Set(marketRows.map((r) => r.arrivalDate));
+  const pool =
+    marketRows.length > 0 && distinctMarketDates.size >= 2
+      ? marketRows
+      : validCropRows;
+
+  let maxPoolDate = pool[0].arrivalDate;
+  for (const row of pool) {
+    if (row.arrivalDate > maxPoolDate) maxPoolDate = row.arrivalDate;
+  }
+  const anchorDate =
+    options.globalMaxDate &&
+    ISO_DATE_RE.test(options.globalMaxDate) &&
+    options.globalMaxDate < maxPoolDate
+      ? options.globalMaxDate
+      : maxPoolDate;
+
+  const cutoff7d = subtractDaysIso(anchorDate, 6);
+  const cutoff15d = subtractDaysIso(anchorDate, 14);
+
+  // Group daily average modal price within the 15-day window
+  const dailyBuckets = new Map<string, { sum: number; count: number }>();
+  let sum7 = 0;
+  let count7 = 0;
+  let sum15 = 0;
+  let count15 = 0;
+
+  for (const row of pool) {
+    if (row.arrivalDate > anchorDate || row.arrivalDate < cutoff15d) continue;
+    const prev = dailyBuckets.get(row.arrivalDate) ?? { sum: 0, count: 0 };
+    prev.sum += row.modalPrice;
+    prev.count += 1;
+    dailyBuckets.set(row.arrivalDate, prev);
+
+    sum15 += row.modalPrice;
+    count15 += 1;
+    if (row.arrivalDate >= cutoff7d) {
+      sum7 += row.modalPrice;
+      count7 += 1;
+    }
+  }
+
+  // If the 15-day window had zero rows, keep whatever historical points exist so chart stays visible
+  if (dailyBuckets.size === 0) {
+    for (const row of pool) {
+      const prev = dailyBuckets.get(row.arrivalDate) ?? { sum: 0, count: 0 };
+      prev.sum += row.modalPrice;
+      prev.count += 1;
+      dailyBuckets.set(row.arrivalDate, prev);
+      sum15 += row.modalPrice;
+      count15 += 1;
+    }
+    sum7 = sum15;
+    count7 = count15;
+  }
+
+  const points: PriceTrendSeriesPoint[] = Array.from(dailyBuckets.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, bucket]) => ({
+      date,
+      modalPrice: Math.round(bucket.sum / bucket.count),
+    }));
+
+  if (points.length === 0 || count15 === 0) return null;
+
+  const avg15d = Math.round(sum15 / count15);
+  const avg7d = count7 > 0 ? Math.round(sum7 / count7) : avg15d;
+  if (avg15d <= 0) return null;
+
+  const diffAmount = avg7d - avg15d;
+  const diffPct = ((avg7d - avg15d) / avg15d) * 100;
+
+  let direction: TrendDirection = "steady";
+  if (diffPct >= 1) direction = "higher";
+  else if (diffPct <= -1) direction = "lower";
+
+  return {
+    points,
+    distinctDays: points.length,
+    hasLessThan15Days: points.length < 15,
+    avg7d,
+    avg15d,
+    diffAmount,
+    diffPct,
+    direction,
+    anchorDate,
+  };
+}
+
+/**
+ * Pure Sell vs Hold recommendation respecting the perishability spoilage guard.
+ * High-perishability crops NEVER recommend holding or waiting.
+ */
+export function getSellHoldRecommendation(
+  perishability: PerishabilityTier,
+  direction: TrendDirection | null
+): SellHoldDecision {
+  if (perishability === "high") return "sell-now-perishable";
+  if (direction === "higher") return "sell-now";
+  if (direction === "lower") return "hold-wait";
+  return "stable";
+}
+
 /**
  * Sanitizes a user's optional target_alerts JSONB array.
  * Keeps at most 3 valid positive-price entries deduplicated by crop name.

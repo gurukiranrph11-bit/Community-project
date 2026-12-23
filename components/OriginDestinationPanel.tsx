@@ -14,6 +14,7 @@ import {
   LogIn,
   MapPin,
   Navigation,
+  Printer,
   RotateCcw,
   Route,
   Search,
@@ -26,7 +27,12 @@ import { GlassShatterButton } from "@/components/GlassShatterButton";
 import { useLanguage } from "@/components/LanguageProvider";
 import { MarketVolatilityBadge } from "@/components/MarketVolatilityBadge";
 import { PriceTrendComparisonBar } from "@/components/PriceTrendComparisonBar";
-import type { PriceTrend7d15d } from "@/lib/price-intelligence";
+import {
+  classifyCropPerishability,
+  type PriceTrend7d15d,
+  type PriceTrendSeries,
+} from "@/lib/price-intelligence";
+import { computeMarketVolatility } from "@/lib/volatility";
 import {
   DEFAULT_ORIGIN_DISTRICT,
   DEFAULT_ORIGIN_TALUK,
@@ -67,6 +73,7 @@ interface OriginDestinationPanelProps {
   todayIso: string;
   selectedCrop?: string;
   priceTrend?: PriceTrend7d15d | null;
+  priceTrendSeries?: PriceTrendSeries | null;
 }
 
 export function OriginDestinationPanel({
@@ -93,6 +100,7 @@ export function OriginDestinationPanel({
   todayIso,
   selectedCrop = "",
   priceTrend = null,
+  priceTrendSeries = null,
 }: OriginDestinationPanelProps) {
   const { locale, t } = useLanguage();
 
@@ -372,6 +380,133 @@ export function OriginDestinationPanel({
   const isDestToday = Boolean(
     todayIso && activeDestination && activeDestination.arrivalDate === todayIso
   );
+
+  // Real live math: Extra Distance vs Extra Profit decision pill
+  const distanceProfitDecision = useMemo(() => {
+    if (!optimalMandi || !activeDestination || rankedMandis.length < 2) {
+      return null;
+    }
+
+    const validMandis = rankedMandis.filter(
+      (m) => Number.isFinite(m.distanceKm) && Number.isFinite(m.totalNet)
+    );
+    if (validMandis.length < 2) return null;
+
+    const nearestMandi = validMandis.reduce((closest, candidate) =>
+      candidate.distanceKm < closest.distanceKm ? candidate : closest
+    );
+
+    const comparedMandi = activeDestination;
+
+    // Case A: Comparing a farther selected/#1 mandi against the nearest mandi
+    if (comparedMandi.market !== nearestMandi.market) {
+      const diffProfit = Math.round(
+        comparedMandi.totalNet - nearestMandi.totalNet
+      );
+      const diffKm = Math.round(
+        comparedMandi.distanceKm - nearestMandi.distanceKm
+      );
+      if (diffKm > 0 && diffProfit > 0) {
+        return {
+          kind: "worth-it" as const,
+          text: t.routing.extraProfitWorthIt(formatINR(diffProfit), diffKm),
+        };
+      }
+      if (diffKm > 0 && diffProfit < 0) {
+        return {
+          kind: "stay-closer" as const,
+          text: t.routing.nearestSavesFuel(formatINR(Math.abs(diffProfit))),
+        };
+      }
+    }
+
+    // Case B: Optimal mandi IS already nearest — compare against the #2 runner-up if farther
+    const runnerUp = validMandis.find((m) => m.market !== optimalMandi.market);
+    if (
+      runnerUp &&
+      runnerUp.distanceKm > optimalMandi.distanceKm &&
+      optimalMandi.totalNet > runnerUp.totalNet
+    ) {
+      const savedAmount = Math.round(optimalMandi.totalNet - runnerUp.totalNet);
+      if (savedAmount > 0) {
+        return {
+          kind: "stay-closer" as const,
+          text: t.routing.nearestSavesFuel(formatINR(savedAmount)),
+        };
+      }
+    }
+
+    return null;
+  }, [activeDestination, optimalMandi, rankedMandis, t.routing]);
+
+  // Real live WhatsApp deep link (`wa.me`) built directly from calculated state
+  const whatsAppShareUrl = useMemo(() => {
+    if (!activeDestination) return "";
+    const marketName =
+      t.markets[activeDestination.market] ?? activeDestination.market;
+    const cropLabel = activeDestination.commodity || selectedCrop || "Crop";
+    const originLabel = locale === "kn" ? origin.labelKn : origin.labelEn;
+    const volatility = computeMarketVolatility(
+      activeDestination.minPrice,
+      activeDestination.maxPrice,
+      activeDestination.modalPrice
+    );
+    const volatilityText = volatility
+      ? `${
+          volatility.level === "low"
+            ? t.results.volatilityLow
+            : volatility.level === "medium"
+              ? t.results.volatilityMedium
+              : t.results.volatilityHigh
+        } (${Math.round(volatility.spreadPct)}%)`
+      : null;
+
+    const lines =
+      locale === "kn"
+        ? [
+            `🌾 *ಕಿಸಾನ್‌ಭಾವ್ ಮಂಡಿ ಲಾಭ ಸ್ಲಿಪ್*`,
+            `ಬೆಳೆ: ${cropLabel}`,
+            `ಪ್ರಮಾಣ: ${quantityQtl} ${t.controls.qtlUnit}`,
+            `ಮೂಲ: ${originLabel}`,
+            `🏆 ಉತ್ತಮ ಮಂಡಿ: ${marketName} (${activeDestination.distanceKm} ${t.results.kmUnit})`,
+            `ಸಾಗಣೆ + ಹಮಾಲಿ ವೆಚ್ಚ: -${formatINR(activeDestination.totalDeductions)}`,
+            `✅ ಕೈಗೆ ಸಿಗುವ ನಿವ್ವಳ ಲಾಭ: ${formatINR(activeDestination.totalNet)} (${formatINR(activeDestination.netPerQtl)}${t.results.perQtlUnit})`,
+            volatilityText ? `ದರ ಏರಿಳಿತ: ${volatilityText}` : "",
+            `ದರ ದಿನಾಂಕ: ${activeDestination.arrivalDate}`,
+            `https://kishanbhav.online`,
+          ]
+        : [
+            `🌾 *KisanBhav APMC Profit Slip*`,
+            `Crop: ${cropLabel}`,
+            `Quantity: ${quantityQtl} ${t.controls.qtlUnit}`,
+            `From: ${originLabel}`,
+            `🏆 Winning Mandi: ${marketName} (${activeDestination.distanceKm} ${t.results.kmUnit})`,
+            `Transport + Hamali deducted: -${formatINR(activeDestination.totalDeductions)}`,
+            `✅ Net Take-Home Profit: ${formatINR(activeDestination.totalNet)} (${formatINR(activeDestination.netPerQtl)}${t.results.perQtlUnit})`,
+            volatilityText ? `Volatility: ${volatilityText}` : "",
+            `Rate Date: ${activeDestination.arrivalDate}`,
+            `https://kishanbhav.online`,
+          ];
+
+    return `https://wa.me/?text=${encodeURIComponent(lines.filter(Boolean).join("\n"))}`;
+  }, [activeDestination, locale, origin.labelEn, origin.labelKn, quantityQtl, selectedCrop, t]);
+
+  const activePerishability = activeDestination
+    ? classifyCropPerishability(activeDestination.commodity || selectedCrop)
+    : "medium";
+  const activePerishabilityLabel =
+    activePerishability === "high"
+      ? t.routing.perishabilityHigh
+      : activePerishability === "low"
+        ? t.routing.perishabilityLow
+        : t.routing.perishabilityMedium;
+  const activeVolatility = activeDestination
+    ? computeMarketVolatility(
+        activeDestination.minPrice,
+        activeDestination.maxPrice,
+        activeDestination.modalPrice
+      )
+    : null;
 
   return (
     <div className="mb-8 grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
@@ -828,6 +963,27 @@ export function OriginDestinationPanel({
                       {t.markets[activeDestination.market] ??
                         activeDestination.market}
                     </h3>
+                    {distanceProfitDecision && (
+                      <div className="mt-2">
+                        <span
+                          className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold leading-snug tabular-nums sm:text-xs ${
+                            distanceProfitDecision.kind === "worth-it"
+                              ? "border-emerald-400 bg-emerald-50 text-emerald-900"
+                              : "border-amber-400 bg-amber-100/90 text-amber-950"
+                          }`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`h-2 w-2 shrink-0 rounded-full ${
+                              distanceProfitDecision.kind === "worth-it"
+                                ? "bg-emerald-600"
+                                : "bg-amber-600"
+                            }`}
+                          />
+                          <span>{distanceProfitDecision.text}</span>
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Giant Net Take-Home Profit Box */}
@@ -899,10 +1055,11 @@ export function OriginDestinationPanel({
                   </div>
                 </div>
 
-                {/* Compact 7d vs 15d Average Comparison & High-Perishability Spoilage Guard */}
+                {/* 7d vs 15d Average Price Trend Chart & Hold/Sell Decision Banner */}
                 <PriceTrendComparisonBar
                   crop={activeDestination.commodity || selectedCrop}
                   trend={priceTrend}
+                  series={priceTrendSeries}
                 />
               </div>
 
@@ -982,7 +1139,7 @@ export function OriginDestinationPanel({
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-3 pt-1">
+                <div className="no-print flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
                   <GlassShatterButton
                     type="button"
                     disabled={saveStatus === "saving"}
@@ -1010,6 +1167,43 @@ export function OriginDestinationPanel({
                       </>
                     )}
                   </GlassShatterButton>
+
+                  {/* Real One-Tap WhatsApp Profit Slip (`wa.me` deep link) */}
+                  {whatsAppShareUrl && (
+                    <a
+                      href={whatsAppShareUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-emerald-600 bg-[#16A34A] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#15803D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:w-auto sm:text-sm"
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        className="h-4 w-4 shrink-0 fill-current"
+                      >
+                        <path d="M12.04 2a9.93 9.93 0 0 0-8.5 15.05L2 22l5.1-1.34A9.93 9.93 0 1 0 12.04 2Zm5.8 14.08c-.24.68-1.41 1.3-1.94 1.38-.5.08-1.13.11-1.82-.11-.42-.14-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.94-4.38-.14-.19-1.18-1.57-1.18-2.99 0-1.42.74-2.12 1.01-2.41.26-.29.58-.36.77-.36h.55c.18 0 .42-.07.65.5.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.19-.14.31-.29.48-.14.17-.3.38-.43.5-.14.14-.29.3-.13.58.17.29.74 1.22 1.59 1.98 1.09.97 2.01 1.27 2.3 1.41.29.14.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.39-.24.65-.14.26.1 1.66.78 1.95.92.29.14.48.22.55.34.07.12.07.7-.17 1.38Z" />
+                      </svg>
+                      <span className="whitespace-nowrap">
+                        {t.routing.shareWhatsAppButton}
+                      </span>
+                    </a>
+                  )}
+
+                  {/* Real One-Tap Printable / PDF Mandi Slip */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof window !== "undefined") {
+                        window.print();
+                      }
+                    }}
+                    className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-extrabold text-slate-900 shadow-sm transition hover:border-amber-400 hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:w-auto sm:text-sm"
+                  >
+                    <Printer className="h-4 w-4 shrink-0 text-amber-800" />
+                    <span className="whitespace-nowrap">
+                      {t.routing.printSlipButton}
+                    </span>
+                  </button>
 
                   {saveStatus === "guest-prompt" && (
                     <div className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs">
@@ -1039,6 +1233,142 @@ export function OriginDestinationPanel({
           </div>
         )}
       </motion.section>
+
+      {/* Crisp Print-Only Single-Page PDF Mandi Slip (`@media print`) */}
+      {activeDestination && (
+        <section
+          aria-hidden="true"
+          className="kisanbhav-print-slip font-sans text-slate-900"
+        >
+          <div className="border-b-2 border-amber-500 pb-3">
+            <h1 className="text-2xl font-black text-[#1B5E20]">
+              {t.routing.printSlipTitle}
+            </h1>
+            <p className="mt-1 text-xs font-semibold text-stone-600">
+              {t.results.arrivalDateLabel} {activeDestination.arrivalDate} •{" "}
+              {locale === "kn" ? origin.labelKn : origin.labelEn} →{" "}
+              {t.markets[activeDestination.market] ?? activeDestination.market} •{" "}
+              kishanbhav.online
+            </p>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+            <div className="rounded-lg border border-stone-300 p-3">
+              <p className="text-xs font-semibold text-stone-500">
+                Crop / ಬೆಳೆ
+              </p>
+              <p className="mt-0.5 text-base font-extrabold">
+                {activeDestination.commodity || selectedCrop} ({quantityQtl}{" "}
+                {t.controls.qtlUnit})
+              </p>
+            </div>
+            <div className="rounded-lg border border-stone-300 p-3">
+              <p className="text-xs font-semibold text-stone-500">
+                {t.routing.perishabilityLabel} &amp; {t.results.volatilityLabel}
+              </p>
+              <p className="mt-0.5 text-sm font-bold">
+                {activePerishabilityLabel}
+                {activeVolatility
+                  ? ` • ${
+                      activeVolatility.level === "low"
+                        ? t.results.volatilityLow
+                        : activeVolatility.level === "medium"
+                          ? t.results.volatilityMedium
+                          : t.results.volatilityHigh
+                    } (${Math.round(activeVolatility.spreadPct)}%)`
+                  : ""}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 rounded-xl border-2 border-amber-500 bg-amber-50/40 p-4">
+            <p className="text-xs font-bold uppercase text-amber-900">
+              #1 {t.routing.toBadge}
+            </p>
+            <h2 className="mt-0.5 text-xl font-black">
+              {t.markets[activeDestination.market] ?? activeDestination.market}{" "}
+              ({activeDestination.distanceKm} {t.results.kmUnit})
+            </h2>
+            <div className="mt-3 grid grid-cols-4 gap-2 text-xs tabular-nums">
+              <div className="rounded border border-stone-300 bg-white p-2">
+                <p className="text-stone-500">{t.routing.grossRevenueLabel}</p>
+                <p className="font-extrabold">
+                  {formatINR(activeDestination.grossRevenue)}
+                </p>
+              </div>
+              <div className="rounded border border-stone-300 bg-white p-2">
+                <p className="text-stone-500">
+                  {t.routing.transportDeductionLabel}
+                </p>
+                <p className="font-extrabold">
+                  -{formatINR(activeDestination.transportTotal)}
+                </p>
+              </div>
+              <div className="rounded border border-stone-300 bg-white p-2">
+                <p className="text-stone-500">
+                  {t.routing.hamaliDeductionLabel}
+                </p>
+                <p className="font-extrabold">
+                  -{formatINR(activeDestination.hamaliTotal)}
+                </p>
+              </div>
+              <div className="rounded border border-emerald-500 bg-emerald-50 p-2">
+                <p className="font-bold text-emerald-900">
+                  {t.routing.netTakeHomeLabel}
+                </p>
+                <p className="text-base font-black text-emerald-900">
+                  {formatINR(activeDestination.totalNet)}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {rankedMandis.length > 0 && (
+            <table className="mt-5 w-full border-collapse text-left text-xs tabular-nums">
+              <thead>
+                <tr className="border-b-2 border-stone-400 bg-stone-100">
+                  <th className="p-2">#</th>
+                  <th className="p-2">APMC Market</th>
+                  <th className="p-2 text-right">{t.results.distanceLabel}</th>
+                  <th className="p-2 text-right">{t.results.modalPriceLabel}</th>
+                  <th className="p-2 text-right">{t.results.netProfitShort}</th>
+                  <th className="p-2 text-right">
+                    {t.results.totalNetProfitLabel}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rankedMandis.slice(0, 5).map((m) => (
+                  <tr key={`print-${m.market}`} className="border-b border-stone-200">
+                    <td className="p-2 font-bold">#{m.rank}</td>
+                    <td className="p-2 font-bold">
+                      {t.markets[m.market] ?? m.market}
+                    </td>
+                    <td className="p-2 text-right">
+                      {m.distanceKm} {t.results.kmUnit}
+                    </td>
+                    <td className="p-2 text-right">
+                      {formatINR(m.modalPrice)}
+                      {t.results.perQtlUnit}
+                    </td>
+                    <td className="p-2 text-right font-bold">
+                      {formatINR(m.netPerQtl)}
+                      {t.results.perQtlUnit}
+                    </td>
+                    <td className="p-2 text-right font-black">
+                      {formatINR(m.totalNet)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          <p className="mt-6 border-t border-stone-300 pt-2 text-center text-[10px] text-stone-500">
+            {t.footer.builtFor} • {t.footer.sourceNote} • https://kishanbhav.online
+          </p>
+        </section>
+      )}
     </div>
   );
 }

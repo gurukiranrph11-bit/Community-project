@@ -7,6 +7,7 @@ import {
 
 export const HAVERSINE_ROAD_FACTOR = 1.25;
 export const UNMAPPED_APMC_FALLBACK_KM = 95;
+const INTRA_DISTRICT_FALLBACK_KM = 14;
 
 export interface OriginLocation {
   labelEn: string;
@@ -137,9 +138,17 @@ export function estimateRoadKmHaversine(
 }
 
 const KARNATAKA_PLACE_ALIAS_MAP: Record<string, string> = {
-  bangalore: "bengaluru",
+  bangalore: "bengaluru urban",
+  bengaluru: "bengaluru urban",
   "bangalore urban": "bengaluru urban",
+  "bengaluru urban": "bengaluru urban",
   "bangalore rural": "bengaluru rural",
+  "bengaluru rural": "bengaluru rural",
+  "bengaluru south": "ramanagara",
+  "bangalore south": "ramanagara",
+  hoskote: "hosakote",
+  doddaballapur: "doddaballapura",
+  bangarpet: "bangarapet",
   mysore: "mysuru",
   belgaum: "belagavi",
   hubli: "hubballi",
@@ -168,10 +177,28 @@ const KARNATAKA_PLACE_ALIAS_MAP: Record<string, string> = {
   shorapur: "surpur",
 };
 
+const KNOWN_APMC_SUBSTRING_COORDS: Array<{
+  match: string;
+  lat: number;
+  lon: number;
+}> = [
+  { match: "binny mill", lat: 12.971, lon: 77.5618 },
+  { match: "andrahalli", lat: 13.0054, lon: 77.4933 },
+  { match: "peenya", lat: 13.0285, lon: 77.5197 },
+  { match: "yeshwanthpur", lat: 13.0258, lon: 77.5489 },
+  { match: "yeshwantpur", lat: 13.0258, lon: 77.5489 },
+  { match: "dasarahalli", lat: 13.0439, lon: 77.5125 },
+  { match: "kengeri", lat: 12.9073, lon: 77.482 },
+  { match: "nagarbhavi", lat: 12.9612, lon: 77.5112 },
+  { match: "vijayanagar", lat: 12.9719, lon: 77.53 },
+  { match: "yelahanka", lat: 13.1007, lon: 77.5963 },
+];
+
 function normalizePlaceKey(raw: string | undefined): string {
   if (!raw) return "";
   const cleaned = raw
     .replace(/\s*\(.*?\)\s*/g, " ")
+    .replace(/\b(FF&V|F&V)\b/gi, " ")
     .replace(/\s+APMC$/i, "")
     .replace(/\s+district$/i, "")
     .replace(/\s+/g, " ")
@@ -213,15 +240,32 @@ function findCoordinatesInDistrictDirectory(
 export interface DistanceLookupOptions {
   marketDistricts?: Record<string, string>;
   dynamicCoords?: Record<string, { lat: number; lon: number }>;
-  supabaseDistances?: Record<string, number>;
+  /** Keyed by buildOriginMarketDistanceKey(originDistrict, marketName). */
+  exactOriginMarketDistances?: Record<string, number>;
+  originDistrict?: string;
+}
+
+/**
+ * Normalizes an (origin_district, market_name) pair into a canonical lookup key
+ * so exact rows in `public.mandi_distances` match regardless of casing or aliases.
+ */
+export function buildOriginMarketDistanceKey(
+  originDistrict: string | undefined,
+  marketName: string | undefined
+): string {
+  const distKey = normalizePlaceKey(originDistrict);
+  const marketKey = (marketName ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (!distKey || !marketKey) return "";
+  return `${distKey}::${marketKey}`;
 }
 
 /**
  * Resolves coordinates for ANY Karnataka APMC using:
  * 1) Supabase cached coordinates from `mandi_distances`
  * 2) Static `APMC_COORDINATES_MAP`
- * 3) All-Karnataka 31-district & taluk directory match on market name
- * 4) Fallback match on the row's district name
+ * 3) Known APMC/locality keyword coordinates (e.g. Binny Mill, Yeshwanthpur, Andrahalli)
+ * 4) All-Karnataka 31-district & taluk directory match on market name
+ * 5) Fallback match on the row's district name
  */
 export function resolveApmcCoordinates(
   market: string,
@@ -242,6 +286,13 @@ export function resolveApmcCoordinates(
     return { lat: staticEntry.lat, lon: staticEntry.lon };
   }
 
+  const lowerMarket = market.trim().toLowerCase();
+  for (const known of KNOWN_APMC_SUBSTRING_COORDS) {
+    if (lowerMarket.includes(known.match)) {
+      return { lat: known.lat, lon: known.lon };
+    }
+  }
+
   const marketMatch = findCoordinatesInDistrictDirectory(market);
   if (marketMatch) {
     return marketMatch;
@@ -258,7 +309,12 @@ export function resolveApmcCoordinates(
 }
 
 /**
- * Computes offline/fallback Haversine * 1.25 road distances for all listed markets.
+ * Generalized distance resolver for ALL origins and ALL Karnataka APMC markets:
+ * 1) Exact (origin_district, market_name) match from `public.mandi_distances`
+ * 2) Coordinate-based Haversine × 1.25 road estimate (from Supabase lat/lon,
+ *    static APMC coords, locality/APMC keywords, taluk/district directory)
+ * 3) Same normalized district match (intra-district fallback: 14 km)
+ * 4) Neutral unmapped fallback (95 km) — never falls back to Mandya.
  */
 export function computeFallbackDistances(
   originLat: number,
@@ -267,10 +323,24 @@ export function computeFallbackDistances(
   options: DistanceLookupOptions = {}
 ): Record<string, number> {
   const result: Record<string, number> = {};
+  const originDistrictKey = normalizePlaceKey(options.originDistrict);
+
   for (const market of marketNames) {
+    // 1) Exact (origin_district, market_name) lookup first
+    const exactKey = buildOriginMarketDistanceKey(options.originDistrict, market);
+    const exactKm = exactKey
+      ? options.exactOriginMarketDistances?.[exactKey]
+      : undefined;
+    if (typeof exactKm === "number" && Number.isFinite(exactKm) && exactKm >= 0) {
+      result[market] = Math.round(exactKm);
+      continue;
+    }
+
+    // 2) Coordinate-based Haversine × 1.25 road distance
+    const marketDistrict = options.marketDistricts?.[market];
     const coords = resolveApmcCoordinates(
       market,
-      options.marketDistricts?.[market],
+      marketDistrict,
       options.dynamicCoords
     );
     if (coords) {
@@ -280,10 +350,22 @@ export function computeFallbackDistances(
         coords.lat,
         coords.lon
       );
-    } else {
-      result[market] =
-        options.supabaseDistances?.[market] ?? UNMAPPED_APMC_FALLBACK_KM;
+      continue;
     }
+
+    // 3) Same normalized district as the user's origin
+    const marketDistrictKey = normalizePlaceKey(marketDistrict);
+    if (
+      originDistrictKey &&
+      marketDistrictKey &&
+      originDistrictKey === marketDistrictKey
+    ) {
+      result[market] = INTRA_DISTRICT_FALLBACK_KM;
+      continue;
+    }
+
+    // 4) Neutral unmapped fallback (never tied to any single reference city)
+    result[market] = UNMAPPED_APMC_FALLBACK_KM;
   }
   return result;
 }
@@ -291,7 +373,8 @@ export function computeFallbackDistances(
 /**
  * Queries the keyless OSRM Driving Table API in chunks of 50 markets to retrieve
  * real road distances (km) from the farmer's origin to ANY Karnataka APMC.
- * Automatically falls back to Haversine * 1.25 if offline or OSRM fails.
+ * Honors exact (origin_district, market_name) matches first, and automatically
+ * falls back to coordinate Haversine * 1.25 (or same-district match) if offline.
  */
 export async function fetchRoadDistancesFromOrigin(
   originLat: number,
@@ -308,7 +391,20 @@ export async function fetchRoadDistancesFromOrigin(
     options
   );
 
+  // Skip OSRM only for markets that already have an exact (origin_district, market_name) row
+  const exactHitSet = new Set<string>();
+  for (const market of uniqueMarkets) {
+    const exactKey = buildOriginMarketDistanceKey(options.originDistrict, market);
+    const exactKm = exactKey
+      ? options.exactOriginMarketDistances?.[exactKey]
+      : undefined;
+    if (typeof exactKm === "number" && Number.isFinite(exactKm) && exactKm >= 0) {
+      exactHitSet.add(market);
+    }
+  }
+
   const mappedEntries = uniqueMarkets
+    .filter((market) => !exactHitSet.has(market))
     .map((market) => ({
       market,
       coords: resolveApmcCoordinates(
@@ -411,6 +507,20 @@ const ENGLISH_TO_KANNADA_ALIASES: Record<string, string> = {
   "bengaluru urban": "ಬೆಂಗಳೂರು ನಗರ",
   "bangalore rural": "ಬೆಂಗಳೂರು ಗ್ರಾಮಾಂತರ",
   "bengaluru rural": "ಬೆಂಗಳೂರು ಗ್ರಾಮಾಂತರ",
+  andrahalli: "ಅಂದ್ರಹಳ್ಳಿ",
+  peenya: "ಪೀಣ್ಯ",
+  yeshwanthpur: "ಯಶವಂತಪುರ",
+  vijayanagar: "ವಿಜಯನಗರ",
+  nagarbhavi: "ನಾಗರಭಾವಿ",
+  kengeri: "ಕೆಂಗೇರಿ",
+  "binny mill": "ಬಿನ್ನಿ ಮಿಲ್",
+  rajajinagar: "ರಾಜಾಜಿನಗರ",
+  malleswaram: "ಮಲ್ಲೇಶ್ವರಂ",
+  jayanagar: "ಜಯನಗರ",
+  banashankari: "ಬನಶಂಕರಿ",
+  hebbal: "ಹೆಬ್ಬಾಳ",
+  whitefield: "ವೈಟ್‌ಫೀಲ್ಡ್",
+  "electronic city": "ಎಲೆಕ್ಟ್ರಾನಿಕ್ ಸಿಟಿ",
   mysore: "ಮೈಸೂರು",
   mysuru: "ಮೈಸೂರು",
   belgaum: "ಬೆಳಗಾವಿ",
