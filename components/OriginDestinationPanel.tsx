@@ -26,7 +26,10 @@ import {
 import { GlassShatterButton } from "@/components/GlassShatterButton";
 import { useLanguage } from "@/components/LanguageProvider";
 import { MarketVolatilityBadge } from "@/components/MarketVolatilityBadge";
-import { PriceTrendComparisonBar } from "@/components/PriceTrendComparisonBar";
+import {
+  PriceTrendComparisonBar,
+  TargetPriceAlertCard,
+} from "@/components/PriceTrendComparisonBar";
 import {
   classifyCropPerishability,
   type PriceTrend7d15d,
@@ -509,13 +512,13 @@ export function OriginDestinationPanel({
     : null;
 
   return (
-    <div className="mb-8 grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-      {/* LEFT: ORIGIN CARD ("From / ಮೂಲ ಸ್ಥಳ") — hugs content cleanly with no blank gap */}
+    <div className="mb-8 grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:grid-rows-[auto_1fr]">
+      {/* LEFT ROW 1: ORIGIN CARD ("From / ಮೂಲ ಸ್ಥಳ") */}
       <motion.section
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="flex min-w-0 flex-col rounded-3xl border border-amber-300/60 bg-white/90 p-4 shadow-[0_18px_45px_rgba(17,24,39,0.07)] backdrop-blur-xl sm:p-6 lg:col-span-5"
+        className="order-1 flex min-w-0 flex-col rounded-3xl border border-amber-300/60 bg-white/90 p-4 shadow-[0_18px_45px_rgba(17,24,39,0.07)] backdrop-blur-xl sm:p-6 lg:col-span-5 lg:col-start-1 lg:row-start-1"
       >
         <div className="space-y-4">
           {/* Header & Source Badge */}
@@ -862,7 +865,7 @@ export function OriginDestinationPanel({
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-        className="flex min-w-0 flex-col justify-between rounded-3xl border-2 border-amber-400 bg-gradient-to-br from-amber-50 via-[#FFFDF7] to-teal-50/75 p-4 text-slate-900 shadow-xl sm:p-6 lg:col-span-7"
+        className="order-2 flex min-w-0 flex-col justify-between rounded-3xl border-2 border-amber-400 bg-gradient-to-br from-amber-50 via-[#FFFDF7] to-teal-50/75 p-4 text-slate-900 shadow-xl sm:p-6 lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1"
       >
         {activeDestination ? (
           <AnimatePresence mode="wait">
@@ -1062,171 +1065,84 @@ export function OriginDestinationPanel({
                   currentPrice={activeDestination.modalPrice}
                   trend={priceTrend}
                   series={priceTrendSeries}
+                  hideTargetAlert
                 />
               </div>
 
-              {/* Save Action + Interactive Top 3 Mandis (#1, #2, #3 clickable to inspect) */}
-              <div className="space-y-3 border-t border-amber-200/80 pt-3.5">
-                {topThreeMandis.length > 0 && (
-                  <div>
-                    <p className="mb-2 text-[11px] font-extrabold uppercase tracking-wide text-stone-600">
-                      {t.routing.runnerUpsTitle}
-                    </p>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                      {topThreeMandis.map((mandi) => {
-                        const isCardActive =
-                          mandi.market === activeDestination.market;
-                        const isBest =
-                          optimalMandi && mandi.market === optimalMandi.market;
-                        const diffFromBest = optimalMandi
-                          ? optimalMandi.totalNet - mandi.totalNet
-                          : 0;
-                        return (
-                          <button
-                            key={mandi.market}
-                            type="button"
-                            aria-pressed={isCardActive}
-                            onClick={() =>
-                              onSelectDestinationMarket(
-                                isBest ? null : mandi.market
-                              )
-                            }
-                            className={`flex min-h-[44px] min-w-0 cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition-all ${
-                              isCardActive
-                                ? "border-2 border-amber-500 bg-amber-50/90 ring-2 ring-amber-400/35 shadow-sm"
-                                : "border border-stone-200 bg-white/90 hover:border-amber-300 hover:bg-amber-50/60"
-                            }`}
-                          >
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <span
-                                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
-                                    isCardActive
-                                      ? "bg-amber-500 text-slate-950"
-                                      : "bg-stone-200 text-slate-800"
-                                  }`}
-                                >
-                                  #{mandi.rank}
-                                </span>
-                                <span className="truncate text-xs font-bold text-slate-900">
-                                  {t.markets[mandi.market] ?? mandi.market}
-                                </span>
-                              </div>
-                              <p className="mt-0.5 whitespace-nowrap text-[10px] font-semibold text-stone-500 tabular-nums">
-                                {mandi.distanceKm} {t.results.kmUnit} •{" "}
-                                {formatINR(mandi.netPerQtl)}
-                                {t.results.perQtlUnit}
-                              </p>
+              {/* Interactive Top 3 Mandis (#1, #2, #3 clickable to inspect) */}
+              {topThreeMandis.length > 0 && (
+                <div className="border-t border-amber-200/80 pt-3.5">
+                  <p className="mb-2 text-[11px] font-extrabold uppercase tracking-wide text-stone-600">
+                    {t.routing.runnerUpsTitle}
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {topThreeMandis.map((mandi) => {
+                      const isCardActive =
+                        mandi.market === activeDestination.market;
+                      const isBest =
+                        optimalMandi && mandi.market === optimalMandi.market;
+                      const diffFromBest = optimalMandi
+                        ? optimalMandi.totalNet - mandi.totalNet
+                        : 0;
+                      return (
+                        <button
+                          key={mandi.market}
+                          type="button"
+                          aria-pressed={isCardActive}
+                          onClick={() =>
+                            onSelectDestinationMarket(
+                              isBest ? null : mandi.market
+                            )
+                          }
+                          className={`flex min-h-[44px] min-w-0 cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition-all ${
+                            isCardActive
+                              ? "border-2 border-amber-500 bg-amber-50/90 ring-2 ring-amber-400/35 shadow-sm"
+                              : "border border-stone-200 bg-white/90 hover:border-amber-300 hover:bg-amber-50/60"
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                                  isCardActive
+                                    ? "bg-amber-500 text-slate-950"
+                                    : "bg-stone-200 text-slate-800"
+                                }`}
+                              >
+                                #{mandi.rank}
+                              </span>
+                              <span className="truncate text-xs font-bold text-slate-900">
+                                {t.markets[mandi.market] ?? mandi.market}
+                              </span>
                             </div>
-                            <div className="shrink-0 text-right tabular-nums">
-                              <p className="whitespace-nowrap text-xs font-extrabold text-teal-800">
-                                {formatINR(mandi.totalNet)}
+                            <p className="mt-0.5 whitespace-nowrap text-[10px] font-semibold text-stone-500 tabular-nums">
+                              {mandi.distanceKm} {t.results.kmUnit} •{" "}
+                              {formatINR(mandi.netPerQtl)}
+                              {t.results.perQtlUnit}
+                            </p>
+                          </div>
+                          <div className="shrink-0 text-right tabular-nums">
+                            <p className="whitespace-nowrap text-xs font-extrabold text-teal-800">
+                              {formatINR(mandi.totalNet)}
+                            </p>
+                            {diffFromBest > 0 ? (
+                              <p className="whitespace-nowrap text-[10px] font-bold text-amber-700">
+                                -{formatINR(diffFromBest)}
                               </p>
-                              {diffFromBest > 0 ? (
-                                <p className="whitespace-nowrap text-[10px] font-bold text-amber-700">
-                                  -{formatINR(diffFromBest)}
-                                </p>
-                              ) : (
-                                <p className="whitespace-nowrap text-[10px] font-extrabold text-emerald-700">
-                                  {isCardActive
-                                    ? t.controls.activeBadge
-                                    : t.results.bestChoiceTag}
-                                </p>
-                              )}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
+                            ) : (
+                              <p className="whitespace-nowrap text-[10px] font-extrabold text-emerald-700">
+                                {isCardActive
+                                  ? t.controls.activeBadge
+                                  : t.results.bestChoiceTag}
+                              </p>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
-                )}
-
-                <div className="no-print flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
-                  <GlassShatterButton
-                    type="button"
-                    disabled={saveStatus === "saving"}
-                    onClick={onSaveCalculation}
-                    className={`inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-extrabold shadow-sm transition-transform hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto sm:text-sm ${
-                      saveStatus === "saved"
-                        ? "border-2 border-teal-400 bg-teal-50 text-teal-900"
-                        : "border-2 border-white/80 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-400 text-slate-950"
-                    }`}
-                  >
-                    {saveStatus === "saving" ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>{t.saved.savingButton}</span>
-                      </>
-                    ) : saveStatus === "saved" ? (
-                      <>
-                        <BookmarkCheck className="h-4 w-4 text-teal-700" />
-                        <span>{t.saved.savedBadge}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Bookmark className="h-4 w-4" />
-                        <span>{t.saved.saveButton}</span>
-                      </>
-                    )}
-                  </GlassShatterButton>
-
-                  {/* Real One-Tap WhatsApp Profit Slip (`wa.me` deep link) */}
-                  {whatsAppShareUrl && (
-                    <a
-                      href={whatsAppShareUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-emerald-600 bg-[#16A34A] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#15803D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:w-auto sm:text-sm"
-                    >
-                      <svg
-                        aria-hidden="true"
-                        viewBox="0 0 24 24"
-                        className="h-4 w-4 shrink-0 fill-current"
-                      >
-                        <path d="M12.04 2a9.93 9.93 0 0 0-8.5 15.05L2 22l5.1-1.34A9.93 9.93 0 1 0 12.04 2Zm5.8 14.08c-.24.68-1.41 1.3-1.94 1.38-.5.08-1.13.11-1.82-.11-.42-.14-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.94-4.38-.14-.19-1.18-1.57-1.18-2.99 0-1.42.74-2.12 1.01-2.41.26-.29.58-.36.77-.36h.55c.18 0 .42-.07.65.5.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.19-.14.31-.29.48-.14.17-.3.38-.43.5-.14.14-.29.3-.13.58.17.29.74 1.22 1.59 1.98 1.09.97 2.01 1.27 2.3 1.41.29.14.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.39-.24.65-.14.26.1 1.66.78 1.95.92.29.14.48.22.55.34.07.12.07.7-.17 1.38Z" />
-                      </svg>
-                      <span className="whitespace-nowrap">
-                        {t.routing.shareWhatsAppButton}
-                      </span>
-                    </a>
-                  )}
-
-                  {/* Real One-Tap Printable / PDF Mandi Slip */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (typeof window !== "undefined") {
-                        window.print();
-                      }
-                    }}
-                    className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-extrabold text-slate-900 shadow-sm transition hover:border-amber-400 hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:w-auto sm:text-sm"
-                  >
-                    <Printer className="h-4 w-4 shrink-0 text-amber-800" />
-                    <span className="whitespace-nowrap">
-                      {t.routing.printSlipButton}
-                    </span>
-                  </button>
-
-                  {saveStatus === "guest-prompt" && (
-                    <div className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs">
-                      <span>{t.saved.guestPrompt}</span>
-                      <Link
-                        href="/login"
-                        className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2.5 py-1 font-extrabold text-amber-950 transition-colors hover:bg-amber-200"
-                      >
-                        <LogIn className="h-3 w-3" />
-                        <span>{t.saved.guestSignInLink}</span>
-                      </Link>
-                    </div>
-                  )}
-
-                  {saveStatus === "error" && saveError && (
-                    <span className="text-xs font-semibold text-red-700">
-                      {saveError}
-                    </span>
-                  )}
                 </div>
-              </div>
+              )}
             </motion.div>
           </AnimatePresence>
         ) : (
@@ -1235,6 +1151,109 @@ export function OriginDestinationPanel({
           </div>
         )}
       </motion.section>
+
+      {/* LEFT ROW 2 (3rd on mobile/tablet): Target Price Alert + Quick Actions — balances both columns with zero dead whitespace */}
+      {activeDestination && (
+        <div className="order-3 flex min-w-0 flex-col gap-5 lg:sticky lg:top-20 lg:col-span-5 lg:col-start-1 lg:row-start-2">
+          <TargetPriceAlertCard
+            crop={activeDestination.commodity || selectedCrop}
+            variant="card"
+          />
+
+          <div className="no-print rounded-3xl border border-stone-200/90 bg-white p-4 shadow-[0_14px_34px_rgba(17,24,39,0.06)] sm:p-5">
+            <p className="mb-3 text-xs font-extrabold text-stone-700">
+              {locale === "kn"
+                ? "ಲೆಕ್ಕ ಉಳಿಸಿ & ಹಂಚಿಕೊಳ್ಳಿ"
+                : "Save & Share Slip"}
+            </p>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-2">
+              <GlassShatterButton
+                type="button"
+                disabled={saveStatus === "saving"}
+                onClick={onSaveCalculation}
+                className={`inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-extrabold shadow-sm transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70 sm:text-sm xl:col-span-2 ${
+                  saveStatus === "saved"
+                    ? "border-2 border-teal-400 bg-teal-50 text-teal-900"
+                    : "border-2 border-white/80 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-400 text-slate-950"
+                }`}
+              >
+                {saveStatus === "saving" ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>{t.saved.savingButton}</span>
+                  </>
+                ) : saveStatus === "saved" ? (
+                  <>
+                    <BookmarkCheck className="h-4 w-4 text-teal-700" />
+                    <span>{t.saved.savedBadge}</span>
+                  </>
+                ) : (
+                  <>
+                    <Bookmark className="h-4 w-4" />
+                    <span>{t.saved.saveButton}</span>
+                  </>
+                )}
+              </GlassShatterButton>
+
+              {/* Real One-Tap WhatsApp Profit Slip (`wa.me` deep link) */}
+              {whatsAppShareUrl && (
+                <a
+                  href={whatsAppShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-emerald-600 bg-[#16A34A] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#15803D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:text-sm"
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    className="h-4 w-4 shrink-0 fill-current"
+                  >
+                    <path d="M12.04 2a9.93 9.93 0 0 0-8.5 15.05L2 22l5.1-1.34A9.93 9.93 0 1 0 12.04 2Zm5.8 14.08c-.24.68-1.41 1.3-1.94 1.38-.5.08-1.13.11-1.82-.11-.42-.14-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.94-4.38-.14-.19-1.18-1.57-1.18-2.99 0-1.42.74-2.12 1.01-2.41.26-.29.58-.36.77-.36h.55c.18 0 .42-.07.65.5.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.19-.14.31-.29.48-.14.17-.3.38-.43.5-.14.14-.29.3-.13.58.17.29.74 1.22 1.59 1.98 1.09.97 2.01 1.27 2.3 1.41.29.14.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.39-.24.65-.14.26.1 1.66.78 1.95.92.29.14.48.22.55.34.07.12.07.7-.17 1.38Z" />
+                  </svg>
+                  <span className="whitespace-nowrap">
+                    {t.routing.shareWhatsAppButton}
+                  </span>
+                </a>
+              )}
+
+              {/* Real One-Tap Printable / PDF Mandi Slip */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof window !== "undefined") {
+                    window.print();
+                  }
+                }}
+                className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-extrabold text-slate-900 shadow-sm transition hover:border-amber-400 hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:text-sm"
+              >
+                <Printer className="h-4 w-4 shrink-0 text-amber-800" />
+                <span className="whitespace-nowrap">
+                  {t.routing.printSlipButton}
+                </span>
+              </button>
+            </div>
+
+            {saveStatus === "guest-prompt" && (
+              <div className="mt-2.5 inline-flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs">
+                <span>{t.saved.guestPrompt}</span>
+                <Link
+                  href="/login"
+                  className="inline-flex items-center gap-1 rounded-lg bg-amber-200 px-2.5 py-1 font-extrabold text-amber-950 transition-colors hover:bg-amber-300"
+                >
+                  <LogIn className="h-3 w-3" />
+                  <span>{t.saved.guestSignInLink}</span>
+                </Link>
+              </div>
+            )}
+
+            {saveStatus === "error" && saveError && (
+              <p className="mt-2 text-xs font-semibold text-red-700">
+                {saveError}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Crisp Print-Only Single-Page PDF Mandi Slip (`@media print`) */}
       {activeDestination && (

@@ -41,6 +41,191 @@ interface PriceTrendComparisonBarProps {
   trend: PriceTrend7d15d | null;
   series?: PriceTrendSeries | null;
   compact?: boolean;
+  hideTargetAlert?: boolean;
+}
+
+export interface TargetPriceAlertCardProps {
+  crop: string;
+  variant?: "embedded" | "card";
+}
+
+export function TargetPriceAlertCard({
+  crop,
+  variant = "embedded",
+}: TargetPriceAlertCardProps) {
+  const { locale, t } = useLanguage();
+  const { user, farmerProfile, setFarmerProfileState } = useAuthAndSaved();
+  const perishability = classifyCropPerishability(crop);
+
+  const savedTargetForCrop = useMemo(() => {
+    const existing = sanitizeTargetAlerts(farmerProfile?.target_alerts);
+    const match = existing.find(
+      (item) => item.crop.toLowerCase() === crop.trim().toLowerCase()
+    );
+    return match ? String(match.target_price_per_qtl) : "";
+  }, [farmerProfile?.target_alerts, crop]);
+
+  const [targetInput, setTargetInput] = useState<string | null>(null);
+  const effectiveTargetInput = targetInput ?? savedTargetForCrop;
+  const [alertStatus, setAlertStatus] = useState<
+    "idle" | "saving" | "saved" | "guest" | "error"
+  >("idle");
+  const [alertFeedback, setAlertFeedback] = useState<string | null>(null);
+
+  const handleSaveTargetAlert = async () => {
+    if (!user) {
+      setAlertStatus("guest");
+      setAlertFeedback(
+        locale === "kn"
+          ? "ಗುರಿ ಬೆಲೆ ಅಲರ್ಟ್ ಉಳಿಸಲು ದಯವಿಟ್ಟು ಲಾಗಿನ್ ಆಗಿ."
+          : "Sign in to save your target price alert."
+      );
+      return;
+    }
+
+    const raw = effectiveTargetInput.trim();
+    const parsed = Number.parseFloat(raw);
+    if (!raw || !Number.isFinite(parsed) || parsed <= 0) {
+      setAlertStatus("error");
+      setAlertFeedback(t.dailyEmailAlertsCard.invalidTargetPriceError);
+      return;
+    }
+
+    setAlertStatus("saving");
+    setAlertFeedback(null);
+
+    const existing = sanitizeTargetAlerts(farmerProfile?.target_alerts);
+    const cropKey = crop.trim().toLowerCase();
+    const rounded = Math.round(parsed * 100) / 100;
+    const withoutCurrent = existing.filter(
+      (item) => item.crop.toLowerCase() !== cropKey
+    );
+    const nextTargets = [
+      { crop, target_price_per_qtl: rounded },
+      ...withoutCurrent,
+    ].slice(0, 3);
+
+    const { data, error } = await updateTargetAlerts(user.id, nextTargets);
+    if (error) {
+      setAlertStatus("error");
+      setAlertFeedback(error);
+      return;
+    }
+    if (data) {
+      setFarmerProfileState(data);
+    }
+    setTargetInput(String(rounded));
+    setAlertStatus("saved");
+    setAlertFeedback(
+      locale === "kn"
+        ? `ಅಲರ್ಟ್ ಉಳಿಸಲಾಗಿದೆ: ${formatINR(rounded)}${t.results.perQtlUnit}`
+        : `Alert saved for ${formatINR(rounded)}/Qtl`
+    );
+  };
+
+  return (
+    <div
+      className={
+        variant === "card"
+          ? "min-w-0 rounded-3xl border border-stone-200/90 bg-white p-4 shadow-[0_14px_34px_rgba(17,24,39,0.06)] sm:p-5"
+          : "min-w-0 rounded-xl border-2 border-stone-200 bg-[#FAF7F0] p-4"
+      }
+    >
+      <div className="mb-2.5 flex items-center gap-2">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600/15 text-emerald-700">
+          <Bell className="h-4 w-4" />
+        </span>
+        <h5 className="text-sm font-extrabold text-slate-900">
+          Target Price Trigger Alert{" "}
+          <span className="font-medium text-stone-400">|</span>{" "}
+          <span className="font-kannada">ಗುರಿ ಬೆಲೆ ಅಲರ್ಟ್</span>
+        </h5>
+      </div>
+
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:flex-col lg:items-stretch xl:flex-row xl:items-center">
+        <label
+          htmlFor={`inline-target-price-${crop}`}
+          className="shrink-0 text-xs font-bold text-stone-700 sm:text-sm"
+        >
+          {locale === "kn" ? "ಗುರಿ ಬೆಲೆ:" : "Set Target Price:"}
+        </label>
+
+        <div className="relative min-w-0 flex-1">
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-stone-500">
+            ₹
+          </span>
+          <input
+            id={`inline-target-price-${crop}`}
+            type="number"
+            inputMode="decimal"
+            min={1}
+            step="any"
+            value={effectiveTargetInput}
+            onChange={(e) => {
+              setTargetInput(e.target.value);
+              setAlertStatus("idle");
+              setAlertFeedback(null);
+            }}
+            placeholder={t.dailyEmailAlertsCard.targetPricePlaceholder}
+            className="min-h-[44px] w-full rounded-xl border border-stone-300 bg-white py-2 pl-7 pr-14 text-sm font-bold text-slate-900 tabular-nums placeholder:text-stone-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+          />
+          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-stone-500">
+            / Qtl
+          </span>
+        </div>
+
+        <button
+          type="button"
+          disabled={alertStatus === "saving"}
+          onClick={() => void handleSaveTargetAlert()}
+          className="inline-flex min-h-[44px] w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#16a34a] px-5 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#15803d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-65 sm:w-auto lg:w-full xl:w-auto"
+        >
+          {alertStatus === "saving" ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : alertStatus === "saved" ? (
+            <Check className="h-4 w-4" />
+          ) : (
+            <Bell className="h-4 w-4" />
+          )}
+          <span className="whitespace-nowrap">
+            {locale === "kn" ? "ಅಲರ್ಟ್ ಸೆಟ್ ಮಾಡಿ" : "Set Alert"}
+          </span>
+        </button>
+      </div>
+
+      {perishability === "high" && (
+        <p className="mt-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950">
+          {locale === "kn"
+            ? "ಬೇಗನೆ ಹಾಳಾಗುವ ಬೆಳೆ — ಗುರಿ ಬೆಲೆ ಸಿಗದಿದ್ದರೆ ಹೆಚ್ಚು ದಿನ ಕಾಯಬೇಡಿ."
+            : "Perishable crop warning: Avoid waiting past shelf life if target isn't reached."}
+        </p>
+      )}
+
+      {alertFeedback && (
+        <div
+          role="status"
+          className={`mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-semibold ${
+            alertStatus === "saved"
+              ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+              : alertStatus === "guest"
+                ? "border-amber-300 bg-amber-50 text-amber-950"
+                : "border-red-300 bg-red-50 text-red-900"
+          }`}
+        >
+          <span>{alertFeedback}</span>
+          {alertStatus === "guest" && (
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1 rounded-md bg-amber-200 px-2.5 py-1 text-xs font-extrabold text-amber-950 hover:bg-amber-300"
+            >
+              <LogIn className="h-3 w-3" />
+              <span>{t.saved.guestSignInLink}</span>
+            </Link>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 interface ChartDatum {
@@ -122,30 +307,15 @@ export function PriceTrendComparisonBar({
   trend,
   series = null,
   compact = false,
+  hideTargetAlert = false,
 }: PriceTrendComparisonBarProps) {
   const { locale, t } = useLanguage();
-  const { user, farmerProfile, setFarmerProfileState } = useAuthAndSaved();
   const gradientId = `kisanbhav-7d-${useId().replace(/:/g, "")}`;
   const isMounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   );
-
-  const savedTargetForCrop = useMemo(() => {
-    const existing = sanitizeTargetAlerts(farmerProfile?.target_alerts);
-    const match = existing.find(
-      (item) => item.crop.toLowerCase() === crop.trim().toLowerCase()
-    );
-    return match ? String(match.target_price_per_qtl) : "";
-  }, [farmerProfile?.target_alerts, crop]);
-
-  const [targetInput, setTargetInput] = useState<string | null>(null);
-  const effectiveTargetInput = targetInput ?? savedTargetForCrop;
-  const [alertStatus, setAlertStatus] = useState<
-    "idle" | "saving" | "saved" | "guest" | "error"
-  >("idle");
-  const [alertFeedback, setAlertFeedback] = useState<string | null>(null);
 
   const perishability = classifyCropPerishability(crop);
   const activeDirection = series?.direction ?? trend?.direction ?? null;
@@ -246,57 +416,6 @@ export function PriceTrendComparisonBar({
     ? (t.markets[marketName] ? marketName : marketName)
     : "";
   const marketKn = marketName ? (t.markets[marketName] ?? marketName) : "";
-
-  const handleSaveTargetAlert = async () => {
-    if (!user) {
-      setAlertStatus("guest");
-      setAlertFeedback(
-        locale === "kn"
-          ? "ಗುರಿ ಬೆಲೆ ಅಲರ್ಟ್ ಉಳಿಸಲು ದಯವಿಟ್ಟು ಲಾಗಿನ್ ಆಗಿ."
-          : "Sign in to save your target price alert."
-      );
-      return;
-    }
-
-    const raw = effectiveTargetInput.trim();
-    const parsed = Number.parseFloat(raw);
-    if (!raw || !Number.isFinite(parsed) || parsed <= 0) {
-      setAlertStatus("error");
-      setAlertFeedback(t.dailyEmailAlertsCard.invalidTargetPriceError);
-      return;
-    }
-
-    setAlertStatus("saving");
-    setAlertFeedback(null);
-
-    const existing = sanitizeTargetAlerts(farmerProfile?.target_alerts);
-    const cropKey = crop.trim().toLowerCase();
-    const rounded = Math.round(parsed * 100) / 100;
-    const withoutCurrent = existing.filter(
-      (item) => item.crop.toLowerCase() !== cropKey
-    );
-    const nextTargets = [
-      { crop, target_price_per_qtl: rounded },
-      ...withoutCurrent,
-    ].slice(0, 3);
-
-    const { data, error } = await updateTargetAlerts(user.id, nextTargets);
-    if (error) {
-      setAlertStatus("error");
-      setAlertFeedback(error);
-      return;
-    }
-    if (data) {
-      setFarmerProfileState(data);
-    }
-    setTargetInput(String(rounded));
-    setAlertStatus("saved");
-    setAlertFeedback(
-      locale === "kn"
-        ? `ಅಲರ್ಟ್ ಉಳಿಸಲಾಗಿದೆ: ${formatINR(rounded)}${t.results.perQtlUnit}`
-        : `Alert saved for ${formatINR(rounded)}/Qtl`
-    );
-  };
 
   const showPartialNote = series ? series.hasLessThan15Days : true;
 
@@ -508,103 +627,7 @@ export function PriceTrendComparisonBar({
       )}
 
       {/* 2) Always-Visible Inline Target Price Trigger Alert Card (Directly Below Chart Legend) */}
-      {!compact && (
-        <div className="rounded-xl border-2 border-stone-200 bg-[#FAF7F0] p-4">
-          <div className="mb-2.5 flex items-center gap-2">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600/15 text-emerald-700">
-              <Bell className="h-4 w-4" />
-            </span>
-            <h5 className="text-sm font-extrabold text-slate-900">
-              Target Price Trigger Alert{" "}
-              <span className="font-medium text-stone-400">|</span>{" "}
-              <span className="font-kannada">ಗುರಿ ಬೆಲೆ ಅಲರ್ಟ್</span>
-            </h5>
-          </div>
-
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-            <label
-              htmlFor={`inline-target-price-${crop}`}
-              className="shrink-0 text-xs font-bold text-stone-700 sm:text-sm"
-            >
-              {locale === "kn" ? "ಗುರಿ ಬೆಲೆ:" : "Set Target Price:"}
-            </label>
-
-            <div className="relative min-w-0 flex-1">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-stone-500">
-                ₹
-              </span>
-              <input
-                id={`inline-target-price-${crop}`}
-                type="number"
-                inputMode="decimal"
-                min={1}
-                step="any"
-                value={effectiveTargetInput}
-                onChange={(e) => {
-                  setTargetInput(e.target.value);
-                  setAlertStatus("idle");
-                  setAlertFeedback(null);
-                }}
-                placeholder={t.dailyEmailAlertsCard.targetPricePlaceholder}
-                className="min-h-[44px] w-full rounded-xl border border-stone-300 bg-white py-2 pl-7 pr-14 text-sm font-bold text-slate-900 tabular-nums placeholder:text-stone-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
-              />
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-stone-500">
-                / Qtl
-              </span>
-            </div>
-
-            <button
-              type="button"
-              disabled={alertStatus === "saving"}
-              onClick={() => void handleSaveTargetAlert()}
-              className="inline-flex min-h-[44px] w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#16a34a] px-5 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#15803d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-65 sm:w-auto"
-            >
-              {alertStatus === "saving" ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : alertStatus === "saved" ? (
-                <Check className="h-4 w-4" />
-              ) : (
-                <Bell className="h-4 w-4" />
-              )}
-              <span className="whitespace-nowrap">
-                {locale === "kn" ? "ಅಲರ್ಟ್ ಸೆಟ್ ಮಾಡಿ" : "Set Alert"}
-              </span>
-            </button>
-          </div>
-
-          {perishability === "high" && (
-            <p className="mt-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950">
-              {locale === "kn"
-                ? "ಬೇಗನೆ ಹಾಳಾಗುವ ಬೆಳೆ — ಗುರಿ ಬೆಲೆ ಸಿಗದಿದ್ದರೆ ಹೆಚ್ಚು ದಿನ ಕಾಯಬೇಡಿ."
-                : "Perishable crop warning: Avoid waiting past shelf life if target isn't reached."}
-            </p>
-          )}
-
-          {alertFeedback && (
-            <div
-              role="status"
-              className={`mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-semibold ${
-                alertStatus === "saved"
-                  ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                  : alertStatus === "guest"
-                    ? "border-amber-300 bg-amber-50 text-amber-950"
-                    : "border-red-300 bg-red-50 text-red-900"
-              }`}
-            >
-              <span>{alertFeedback}</span>
-              {alertStatus === "guest" && (
-                <Link
-                  href="/login"
-                  className="inline-flex items-center gap-1 rounded-md bg-amber-200 px-2.5 py-1 text-xs font-extrabold text-amber-950 hover:bg-amber-300"
-                >
-                  <LogIn className="h-3 w-3" />
-                  <span>{t.saved.guestSignInLink}</span>
-                </Link>
-              )}
-            </div>
-          )}
-        </div>
-      )}
+      {!compact && !hideTargetAlert && <TargetPriceAlertCard crop={crop} />}
     </div>
   );
 }
