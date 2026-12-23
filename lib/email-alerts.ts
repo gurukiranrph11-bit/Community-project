@@ -7,6 +7,11 @@ import {
   sanitizeAlertCrops,
   sanitizeCropName,
 } from "@/lib/farmer-profile";
+import {
+  classifyCropPerishability,
+  sanitizeTargetAlerts,
+  type TargetAlertItem,
+} from "@/lib/price-intelligence";
 import { formatArrivalDate, formatINR, getCropDisplay, getTranslations } from "@/lib/i18n";
 import {
   DEFAULT_HAMALI_PER_QTL,
@@ -32,6 +37,7 @@ export interface AlertRecipientProfile {
   last_emailed_date?: string | null;
   last_searched_crop?: string | null;
   alert_crops?: string[] | null;
+  target_alerts?: TargetAlertItem[] | null;
   preferred_language?: string | null;
   latitude?: number | null;
   longitude?: number | null;
@@ -53,6 +59,7 @@ export interface DailyAlertsRunSummary {
   latestDataDate: string | null;
   arrivalDate: string | null;
   errors: DailyAlertErrorItem[];
+  targetTriggersSent?: number;
   reason?: string;
 }
 
@@ -805,19 +812,27 @@ export async function runDailyEmailAlertsCron(): Promise<DailyAlertsRunSummary> 
     console.log(
       `[daily-alerts] Skipped: stale/already emailed date ${arrivalDate}`
     );
+    const targetTriggers = await processTargetPriceTriggers({
+      admin,
+      arrivalDate,
+      appUrl,
+      errors,
+    });
     const summary: DailyAlertsRunSummary = {
       sent: 0,
       skipped,
-      failed: 0,
+      failed: targetTriggers.failed,
       latestDataDate: arrivalDate,
       arrivalDate,
       errors,
+      targetTriggersSent: targetTriggers.sent,
       reason: `Skipped: stale/already emailed date ${arrivalDate}`,
     };
     console.log("[daily-alerts] summary", JSON.stringify({
       sent: summary.sent,
       skipped: summary.skipped,
       failed: summary.failed,
+      targetTriggersSent: summary.targetTriggersSent,
       latestDataDate: summary.latestDataDate,
     }));
     return summary;
@@ -1023,21 +1038,234 @@ export async function runDailyEmailAlertsCron(): Promise<DailyAlertsRunSummary> 
     }
   }
 
+  const targetTriggers = await processTargetPriceTriggers({
+    admin,
+    arrivalDate,
+    appUrl,
+    errors,
+  });
+
   const summary: DailyAlertsRunSummary = {
     sent,
     skipped,
-    failed,
+    failed: failed + targetTriggers.failed,
     latestDataDate: arrivalDate,
     arrivalDate,
     errors,
+    targetTriggersSent: targetTriggers.sent,
   };
   console.log("[daily-alerts] summary", JSON.stringify({
     sent: summary.sent,
     skipped: summary.skipped,
     failed: summary.failed,
+    targetTriggersSent: summary.targetTriggersSent,
     latestDataDate: summary.latestDataDate,
   }));
   return summary;
+}
+
+/**
+ * Checks optional target_alerts across opted-in farmer_profiles against the
+ * latest published arrivalDate rows in mandi_prices.
+ * Sends an instant Resend email when modal_price >= target_price_per_qtl
+ * and last_triggered_date !== arrivalDate, updating last_triggered_date ONLY
+ * after Resend succeeds.
+ */
+async function processTargetPriceTriggers(params: {
+  admin: SupabaseClient;
+  arrivalDate: string;
+  appUrl: string;
+  errors: DailyAlertErrorItem[];
+}): Promise<{ sent: number; failed: number }> {
+  const { admin, arrivalDate, appUrl, errors } = params;
+  const cleanAppUrl = appUrl.endsWith("/") ? appUrl : `${appUrl}/`;
+
+  const profilesRes = await admin
+    .from("farmer_profiles")
+    .select("*")
+    .not("email", "is", null)
+    .not("target_alerts", "is", null);
+
+  if (profilesRes.error) {
+    if (profilesRes.error.message.toLowerCase().includes("target_alerts")) {
+      return { sent: 0, failed: 0 };
+    }
+    errors.push({
+      farmerId: "system",
+      reason: `Target trigger profile lookup failed: ${profilesRes.error.message}`,
+    });
+    return { sent: 0, failed: 0 };
+  }
+
+  const profiles = (profilesRes.data ?? []) as AlertRecipientProfile[];
+  const profilesWithPending = profiles.filter((p) => {
+    const optedIn = (p.daily_email_alerts ?? p.daily_alerts_enabled ?? true) === true;
+    if (!optedIn || !p.email?.trim()) return false;
+    const targets = sanitizeTargetAlerts(p.target_alerts);
+    return targets.some((item) => item.last_triggered_date !== arrivalDate);
+  });
+
+  if (profilesWithPending.length === 0) {
+    return { sent: 0, failed: 0 };
+  }
+
+  // Load latest arrivalDate rows only (paginated beyond 1,000-row cap)
+  const latestRows: MandiPriceRow[] = [];
+  const pageSize = 1000;
+  let offset = 0;
+  while (true) {
+    const { data, error } = await admin
+      .from("mandi_prices")
+      .select(
+        "arrival_date, district, market, commodity, variety, min_price, max_price, modal_price"
+      )
+      .eq("arrival_date", arrivalDate)
+      .order("modal_price", { ascending: false })
+      .range(offset, offset + pageSize - 1);
+    if (error || !data || data.length === 0) break;
+    for (const raw of data as Record<string, unknown>[]) {
+      const normalized = normalizeMandiRow(raw);
+      if (normalized) latestRows.push(normalized);
+    }
+    if (data.length < pageSize) break;
+    offset += pageSize;
+  }
+
+  if (latestRows.length === 0) return { sent: 0, failed: 0 };
+
+  // Map best modal price row per commodity on arrivalDate
+  const bestRowByCrop = new Map<string, MandiPriceRow>();
+  for (const row of latestRows) {
+    const key = row.commodity.trim().toLowerCase();
+    const existing = bestRowByCrop.get(key);
+    if (!existing || row.modalPrice > existing.modalPrice) {
+      bestRowByCrop.set(key, row);
+    }
+  }
+
+  let sent = 0;
+  let failed = 0;
+
+  for (const profile of profilesWithPending) {
+    const email = profile.email!.trim();
+    const currentTargets = sanitizeTargetAlerts(profile.target_alerts);
+    let updatedAny = false;
+    const nextTargets: TargetAlertItem[] = currentTargets.map((item) => ({ ...item }));
+
+    for (let i = 0; i < nextTargets.length; i += 1) {
+      const target = nextTargets[i];
+      if (target.last_triggered_date === arrivalDate) continue;
+      const match = bestRowByCrop.get(target.crop.trim().toLowerCase());
+      if (!match || match.modalPrice < target.target_price_per_qtl) continue;
+
+      const knCrop =
+        getCropDisplay(match.commodity, "kn").name.split("•")[0]?.trim() ||
+        match.commodity;
+      const enCrop =
+        getCropDisplay(match.commodity, "en").name.split("•")[0]?.trim() ||
+        match.commodity;
+      const isPerishable = classifyCropPerishability(match.commodity) === "high";
+      const farmerName =
+        profile.full_name?.trim() || email.split("@")[0] || "Farmer";
+      const subject = `KisanBhav Target Price Hit! ${enCrop} reached ${formatINR(match.modalPrice)}/Qtl (${match.market})`;
+
+      const text = [
+        `ನಮಸ್ಕಾರ ${farmerName} / Hello ${farmerName},`,
+        "",
+        `🎯 ಗುರಿ ಬೆಲೆ ತಲುಪಿದೆ! / Target Price Triggered!`,
+        `ಬೆಳೆ / Crop: ${knCrop} (${enCrop})`,
+        `ಗುರಿ ಬೆಲೆ / Your Target: ${formatINR(target.target_price_per_qtl)}/Qtl`,
+        `ಇಂದಿನ ಮಾದರಿ ದರ / Current Modal Price: ${formatINR(match.modalPrice)}/Qtl`,
+        `ಮಾರುಕಟ್ಟೆ / APMC Market: ${match.market} (${match.district})`,
+        `ದರ ದಿನಾಂಕ / Arrival Date: ${arrivalDate}`,
+        isPerishable
+          ? "ಈಗಲೇ ಮಾರಾಟ ಮಾಡಿ — ಹತ್ತಿರದ ಮಾರುಕಟ್ಟೆ ಹೋಲಿಸಿ / Sell Now — Compare Nearest Mandis (high perishability crop)."
+          : "",
+        "",
+        `Open KisanBhav Dashboard: ${cleanAppUrl}`,
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      const html = `<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>${escapeHtml(subject)}</title></head>
+  <body style="margin:0;padding:20px;background:#FAF7F0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Noto Sans Kannada',Arial,sans-serif;color:#1F2937;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#FFFFFF;border:2px solid #10B981;border-radius:20px;overflow:hidden;">
+      <tr>
+        <td style="background:#ECFDF5;padding:20px 24px;border-bottom:2px solid #10B981;">
+          <p style="margin:0;font-size:11px;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#047857;">
+            🎯 ಗುರಿ ಬೆಲೆ ತಲುಪಿದೆ • Target Price Hit
+          </p>
+          <h1 style="margin:6px 0 0;font-size:20px;font-weight:800;color:#111827;">
+            ${escapeHtml(knCrop)} (${escapeHtml(enCrop)}) — ${escapeHtml(formatINR(match.modalPrice))}/Qtl
+          </h1>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:20px 24px;font-size:14px;line-height:1.5;">
+          <p style="margin:0 0 12px;">ನಮಸ್ಕಾರ ${escapeHtml(farmerName)} / Hello ${escapeHtml(farmerName)},</p>
+          <div style="background:#FAF7F0;border:1px solid #E5DFD2;border-radius:12px;padding:12px 14px;font-size:13px;">
+            <div><strong>ನಿಮ್ಮ ಗುರಿ / Target Price:</strong> ${escapeHtml(formatINR(target.target_price_per_qtl))}/Qtl</div>
+            <div style="margin-top:4px;"><strong>ಮಾದರಿ ದರ / Modal Price:</strong> <strong style="color:#047857;">${escapeHtml(formatINR(match.modalPrice))}/Qtl</strong></div>
+            <div style="margin-top:4px;"><strong>ಮಾರುಕಟ್ಟೆ / APMC:</strong> ${escapeHtml(match.market)} (${escapeHtml(match.district)})</div>
+            <div style="margin-top:4px;"><strong>ದರ ದಿನಾಂಕ / Date:</strong> ${escapeHtml(arrivalDate)}</div>
+          </div>
+          ${
+            isPerishable
+              ? `<p style="margin:14px 0 0;background:#FFF1F2;border:1px solid #FDA4AF;color:#9F1239;border-radius:10px;padding:10px 12px;font-size:12px;font-weight:700;">
+                  ಈಗಲೇ ಮಾರಾಟ ಮಾಡಿ — ಹತ್ತಿರದ ಮಾರುಕಟ್ಟೆ ಹೋಲಿಸಿ • Sell Now — Compare Nearest Mandis
+                </p>`
+              : ""
+          }
+          <div style="margin-top:20px;text-align:center;">
+            <a href="${escapeHtml(cleanAppUrl)}" style="display:inline-block;background:linear-gradient(90deg,#FBBF24,#F59E0B);color:#111827;text-decoration:none;font-weight:800;font-size:14px;padding:12px 24px;border-radius:999px;">
+              KisanBhav ತೆರೆಯಿರಿ • Open Dashboard →
+            </a>
+          </div>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+      try {
+        await deliverDailyFarmerAlert({
+          channel: "email",
+          toEmail: email,
+          subject,
+          html,
+          text,
+        });
+        nextTargets[i] = { ...target, last_triggered_date: arrivalDate };
+        updatedAny = true;
+        sent += 1;
+      } catch (err) {
+        failed += 1;
+        errors.push({
+          farmerId: profile.id,
+          email,
+          reason: `Target trigger failed for ${target.crop}: ${err instanceof Error ? err.message : "Unknown error"}`,
+        });
+      }
+    }
+
+    if (updatedAny) {
+      const { error: updateErr } = await admin
+        .from("farmer_profiles")
+        .update({ target_alerts: nextTargets })
+        .eq("id", profile.id);
+      if (updateErr) {
+        errors.push({
+          farmerId: profile.id,
+          email,
+          reason: `Target email sent, but failed updating target_alerts: ${updateErr.message}`,
+        });
+      }
+    }
+  }
+
+  return { sent, failed };
 }
 
 export async function sendTestAlertForAuthenticatedUser(params: {
@@ -1203,6 +1431,7 @@ function formatTimestampIST(date: Date): string {
 
 export interface ConfirmAlertCropsResult {
   alertCrops: string[];
+  targetAlerts: TargetAlertItem[];
   userEmailSent: boolean;
   supervisorEmailSent: boolean;
   timestampIST: string;
@@ -1211,8 +1440,9 @@ export interface ConfirmAlertCropsResult {
 }
 
 /**
- * Persists a user's confirmed alert crops (1–3) to public.farmer_profiles
- * and dispatches confirmation emails to both the user and KISANBHAV_ADMIN_ALERT_EMAIL.
+ * Persists a user's confirmed alert crops (1–3) and optional target_alerts
+ * to public.farmer_profiles and dispatches confirmation emails to both the
+ * user and KISANBHAV_ADMIN_ALERT_EMAIL.
  */
 export async function confirmAlertCropsAndNotify(params: {
   userId: string;
@@ -1220,6 +1450,7 @@ export async function confirmAlertCropsAndNotify(params: {
   userName?: string | null;
   accessToken?: string;
   alertCrops: unknown;
+  targetAlerts?: unknown;
   originDistrict?: unknown;
   originLabel?: unknown;
 }): Promise<ConfirmAlertCropsResult> {
@@ -1235,6 +1466,11 @@ export async function confirmAlertCropsAndNotify(params: {
     throw new Error(`You can select at most ${MAX_ALERT_CROPS_COUNT} crops.`);
   }
 
+  const allowedKeys = new Set(normalizedCrops.map((c) => c.toLowerCase()));
+  const normalizedTargets = sanitizeTargetAlerts(params.targetAlerts).filter(
+    (item) => allowedKeys.has(item.crop.toLowerCase())
+  );
+
   const { appUrl } = getResendConfig();
   const cleanAppUrl = appUrl.endsWith("/") ? appUrl : `${appUrl}/`;
   const supervisorEmail = getSupervisorEmailConfig();
@@ -1249,11 +1485,12 @@ export async function confirmAlertCropsAndNotify(params: {
   const nowIso = new Date().toISOString();
   const timestampIST = formatTimestampIST(new Date());
 
-  // 1) Persist confirmed crops & keep daily alerts active in public.farmer_profiles
+  // 1) Persist confirmed crops & optional target_alerts in public.farmer_profiles
   const fullPayload: Record<string, unknown> = {
     id: params.userId,
     email: params.userEmail,
     alert_crops: normalizedCrops,
+    target_alerts: normalizedTargets,
     daily_email_alerts: true,
     daily_alerts_enabled: true,
     updated_at: nowIso,
@@ -1266,6 +1503,7 @@ export async function confirmAlertCropsAndNotify(params: {
   }
 
   let savedProfile: Record<string, unknown> | null = null;
+  const warnings: string[] = [];
   const upsertRes = await db
     .from("farmer_profiles")
     .upsert(fullPayload, { onConflict: "id" })
@@ -1274,9 +1512,17 @@ export async function confirmAlertCropsAndNotify(params: {
 
   if (upsertRes.error) {
     const msg = upsertRes.error.message.toLowerCase();
-    if (msg.includes("daily_email_alerts")) {
+    if (msg.includes("daily_email_alerts") || msg.includes("target_alerts")) {
       const fallbackPayload = { ...fullPayload };
-      delete fallbackPayload.daily_email_alerts;
+      if (msg.includes("daily_email_alerts")) {
+        delete fallbackPayload.daily_email_alerts;
+      }
+      if (msg.includes("target_alerts")) {
+        delete fallbackPayload.target_alerts;
+        warnings.push(
+          "Missing column farmer_profiles.target_alerts; run supabase/migrations/add_target_alerts_to_farmer_profiles.sql to save target price triggers."
+        );
+      }
       const retry = await db
         .from("farmer_profiles")
         .upsert(fallbackPayload, { onConflict: "id" })
@@ -1394,7 +1640,6 @@ export async function confirmAlertCropsAndNotify(params: {
 </html>`;
 
   // 3) Dispatch user + supervisor emails in parallel
-  const warnings: string[] = [];
   const userEmailPromise = deliverDailyFarmerAlert({
     channel: "email",
     toEmail: params.userEmail,
@@ -1481,6 +1726,7 @@ export async function confirmAlertCropsAndNotify(params: {
 
   return {
     alertCrops: normalizedCrops,
+    targetAlerts: normalizedTargets,
     userEmailSent,
     supervisorEmailSent,
     timestampIST,

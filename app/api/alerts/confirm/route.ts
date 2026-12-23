@@ -4,6 +4,7 @@ import {
   createSupabaseAuthVerifierClient,
 } from "@/lib/email-alerts";
 import { MAX_ALERT_CROPS_COUNT, sanitizeAlertCrops } from "@/lib/farmer-profile";
+import { sanitizeTargetAlerts } from "@/lib/price-intelligence";
 
 export async function POST(request: NextRequest) {
   try {
@@ -78,6 +79,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const allowedCropKeys = new Set(sanitizedCrops.map((c) => c.toLowerCase()));
+    const sanitizedTargets = sanitizeTargetAlerts(rawBody.targetAlerts).filter(
+      (item) => allowedCropKeys.has(item.crop.toLowerCase())
+    );
+
     const googleName =
       (typeof user.user_metadata?.full_name === "string" &&
         user.user_metadata.full_name.trim()) ||
@@ -91,6 +97,7 @@ export async function POST(request: NextRequest) {
       userName: googleName,
       accessToken: token,
       alertCrops: sanitizedCrops,
+      targetAlerts: sanitizedTargets,
       originDistrict: rawBody.originDistrict,
       originLabel: rawBody.originLabel,
     });

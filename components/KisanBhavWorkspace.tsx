@@ -28,6 +28,7 @@ import { useAuthAndSaved } from "@/components/AuthAndSavedProvider";
 import { GlassShatterButton } from "@/components/GlassShatterButton";
 import { GpsPermissionModal } from "@/components/GpsPermissionModal";
 import { useLanguage } from "@/components/LanguageProvider";
+import { MarketVolatilityBadge } from "@/components/MarketVolatilityBadge";
 import { OriginDestinationPanel } from "@/components/OriginDestinationPanel";
 import { PinnedScrollHero } from "@/components/PinnedScrollHero";
 import { APMC_COORDINATES_MAP } from "@/data/apmcCoordinates";
@@ -52,6 +53,12 @@ import {
   updateLastSearchedCrop,
   upsertFarmerProfile,
 } from "@/lib/farmer-profile";
+import {
+  classifyCropPerishability,
+  compute7dVs15dTrend,
+  sanitizeTargetAlerts,
+  type TargetAlertItem,
+} from "@/lib/price-intelligence";
 import type { SavedCalculation } from "@/lib/saved-calculations";
 import { getSupabaseClient } from "@/lib/supabase";
 import { getCropImage } from "@/lib/cropImages";
@@ -182,6 +189,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   const [isAlertCropsPickerOpen, setIsAlertCropsPickerOpen] = useState(false);
   const [alertCropSearchQuery, setAlertCropSearchQuery] = useState("");
   const [draftAlertCrops, setDraftAlertCrops] = useState<string[]>([]);
+  const [draftTargetPrices, setDraftTargetPrices] = useState<Record<string, string>>({});
   const [isConfirmingAlertCrops, setIsConfirmingAlertCrops] = useState(false);
   const [alertCropsStatus, setAlertCropsStatus] = useState<
     "idle" | "saving" | "saved" | "error"
@@ -189,6 +197,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   const [alertCropsMessage, setAlertCropsMessage] = useState<string | null>(null);
   const [confirmToastMessage, setConfirmToastMessage] = useState<string | null>(null);
   const [maxCropsWarningVisible, setMaxCropsWarningVisible] = useState(false);
+  const [showPickerGuideNotice, setShowPickerGuideNotice] = useState(false);
   const lastPersistedCropRef = useRef<string | null>(null);
   const [testEmailStatus, setTestEmailStatus] = useState<
     "idle" | "sending" | "sent" | "error"
@@ -203,6 +212,11 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   const activeAlertCrops = useMemo(
     () => sanitizeAlertCrops(farmerProfile?.alert_crops) ?? [],
     [farmerProfile?.alert_crops]
+  );
+
+  const selectedCropTrend = useMemo(
+    () => compute7dVs15dTrend(rows, selectedCrop, globalMaxDate),
+    [rows, selectedCrop, globalMaxDate]
   );
 
   const effectiveLastSearchedCrop = useMemo(
@@ -292,6 +306,15 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isAlertCropsPickerOpen]);
+
+  // Auto-dismiss the bilingual helper notice after ~5 seconds while visible
+  useEffect(() => {
+    if (!isAlertCropsPickerOpen || !showPickerGuideNotice) return;
+    const timer = window.setTimeout(() => {
+      setShowPickerGuideNotice(false);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [isAlertCropsPickerOpen, showPickerGuideNotice]);
 
   // On page load, query Supabase `mandi_prices` (paginated past 1,000 rows) for all distinct crops
   useEffect(() => {
@@ -1031,6 +1054,33 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
         return;
       }
 
+      const existingTargets = sanitizeTargetAlerts(farmerProfile?.target_alerts);
+      const targetAlertsToSave: TargetAlertItem[] = [];
+      for (const crop of draftAlertCrops) {
+        const rawVal = (draftTargetPrices[crop] ?? "").trim();
+        if (!rawVal) continue;
+        const parsed = Number.parseFloat(rawVal);
+        if (!Number.isFinite(parsed) || parsed <= 0) {
+          setAlertCropsStatus("error");
+          setAlertCropsMessage(t.dailyEmailAlertsCard.invalidTargetPriceError);
+          setIsConfirmingAlertCrops(false);
+          return;
+        }
+        const rounded = Math.round(parsed * 100) / 100;
+        const prevMatch = existingTargets.find(
+          (item) => item.crop.toLowerCase() === crop.toLowerCase()
+        );
+        targetAlertsToSave.push({
+          crop,
+          target_price_per_qtl: rounded,
+          ...(prevMatch &&
+          prevMatch.target_price_per_qtl === rounded &&
+          prevMatch.last_triggered_date
+            ? { last_triggered_date: prevMatch.last_triggered_date }
+            : {}),
+        });
+      }
+
       const res = await fetch("/api/alerts/confirm", {
         method: "POST",
         headers: {
@@ -1039,6 +1089,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
         },
         body: JSON.stringify({
           alertCrops: draftAlertCrops,
+          targetAlerts: targetAlertsToSave,
           originDistrict: origin.districtEn || farmerProfile?.preferred_district || null,
           originLabel: locale === "kn" ? origin.labelKn : origin.labelEn,
         }),
@@ -1048,6 +1099,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
         ok?: boolean;
         error?: string;
         alertCrops?: string[];
+        targetAlerts?: TargetAlertItem[];
         supervisorEmailSent?: boolean;
         profile?: typeof farmerProfile;
       };
@@ -1066,6 +1118,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
         setFarmerProfileState({
           ...farmerProfile,
           alert_crops: payload.alertCrops ?? draftAlertCrops,
+          target_alerts: payload.targetAlerts ?? targetAlertsToSave,
           daily_email_alerts: true,
           daily_alerts_enabled: true,
         });
@@ -1726,9 +1779,19 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                     aria-expanded={isAlertCropsPickerOpen}
                     onClick={() => {
                       setDraftAlertCrops(activeAlertCrops);
+                      const initialTargets: Record<string, string> = {};
+                      for (const item of sanitizeTargetAlerts(
+                        farmerProfile?.target_alerts
+                      )) {
+                        initialTargets[item.crop] = String(
+                          item.target_price_per_qtl
+                        );
+                      }
+                      setDraftTargetPrices(initialTargets);
                       setMaxCropsWarningVisible(false);
                       setAlertCropsStatus("idle");
                       setAlertCropsMessage(null);
+                      setShowPickerGuideNotice(true);
                       setIsAlertCropsPickerOpen(true);
                     }}
                     className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-amber-300 bg-white px-4 py-2 text-xs font-bold text-amber-950 shadow-2xs transition hover:border-amber-400 hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:w-auto dark:border-amber-700/70 dark:bg-stone-800 dark:text-amber-200 dark:hover:bg-stone-700"
@@ -1903,8 +1966,36 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                     </button>
                   </div>
 
-                  {/* Search Input + Max-3 Notice */}
+                  {/* Search Input + Bilingual Helper Notice + Max-3 Notice */}
                   <div className="border-b border-stone-200/70 bg-[#FAF7F0]/70 px-5 py-3 dark:border-stone-700 dark:bg-stone-900/80">
+                    <AnimatePresence initial={false}>
+                      {showPickerGuideNotice && (
+                        <motion.div
+                          role="status"
+                          aria-live="polite"
+                          initial={{ opacity: 0, y: -6, height: 0 }}
+                          animate={{ opacity: 1, y: 0, height: "auto" }}
+                          exit={{ opacity: 0, y: -6, height: 0 }}
+                          transition={{ duration: 0.2 }}
+                          className="mb-2.5 overflow-hidden"
+                        >
+                          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-[#1B5E20] px-3 py-2 text-white shadow-sm">
+                            <p className="min-w-0 text-xs font-semibold leading-snug sm:text-[13px]">
+                              {t.dailyEmailAlertsCard.pickerGuideNotice}
+                            </p>
+                            <button
+                              type="button"
+                              aria-label={t.dailyEmailAlertsCard.dismissNoticeAria}
+                              onClick={() => setShowPickerGuideNotice(false)}
+                              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-white/90 transition hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
                     <div className="relative">
                       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-700 dark:text-amber-400" />
                       <input
@@ -1997,6 +2088,56 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                                     )}
                                 </div>
                               </button>
+
+                              {isPicked && (
+                                <div className="mx-1 mt-1.5 mb-2 space-y-1.5 rounded-xl border border-amber-200/80 bg-[#FAF7F0] p-2.5 dark:border-stone-700 dark:bg-stone-800/80">
+                                  <label
+                                    htmlFor={`target-price-${commodity}`}
+                                    className="block text-[11px] font-bold text-stone-700 dark:text-stone-200"
+                                  >
+                                    {t.dailyEmailAlertsCard.targetPriceInputLabel}
+                                  </label>
+                                  <div className="relative">
+                                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-stone-500 dark:text-stone-400">
+                                      ₹
+                                    </span>
+                                    <input
+                                      id={`target-price-${commodity}`}
+                                      type="number"
+                                      inputMode="decimal"
+                                      min={1}
+                                      step="any"
+                                      value={draftTargetPrices[commodity] ?? ""}
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        setAlertCropsStatus("idle");
+                                        setAlertCropsMessage(null);
+                                        setDraftTargetPrices((prev) => ({
+                                          ...prev,
+                                          [commodity]: val,
+                                        }));
+                                      }}
+                                      placeholder={
+                                        t.dailyEmailAlertsCard
+                                          .targetPricePlaceholder
+                                      }
+                                      className="min-h-[44px] w-full rounded-lg border border-stone-300 bg-white py-2 pl-7 pr-12 text-sm font-semibold text-stone-900 tabular-nums placeholder:text-stone-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30 dark:border-stone-600 dark:bg-stone-900 dark:text-stone-100"
+                                    />
+                                    <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-stone-500 dark:text-stone-400">
+                                      {t.results.perQtlUnit}
+                                    </span>
+                                  </div>
+                                  {classifyCropPerishability(commodity) ===
+                                    "high" && (
+                                    <p className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-medium leading-snug text-rose-900 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-200">
+                                      {
+                                        t.dailyEmailAlertsCard
+                                          .perishableWarningNote
+                                      }
+                                    </p>
+                                  )}
+                                </div>
+                              )}
                             </li>
                           );
                         })}
@@ -2110,6 +2251,8 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
               setSaveStatus("idle");
             }}
             todayIso={todayIso}
+            selectedCrop={selectedCrop}
+            priceTrend={selectedCropTrend}
           />
 
           {/* 12-Column Agri-Fintech Workspace (Independent L/R Column Scrolling on Desktop) */}
@@ -2607,6 +2750,12 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                                           )}
                                     </span>
                                   </span>
+
+                                  <MarketVolatilityBadge
+                                    minPrice={mandi.minPrice}
+                                    maxPrice={mandi.maxPrice}
+                                    modalPrice={mandi.modalPrice}
+                                  />
                                 </div>
 
                                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600 tabular-nums sm:text-sm">

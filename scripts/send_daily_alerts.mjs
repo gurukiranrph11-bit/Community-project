@@ -226,6 +226,8 @@ async function supabaseUpsertLastEmailedDate(
 }
 
 async function fetchFarmerProfilesMap(supabaseUrl, serviceKey) {
+  const fullWithTargetsSelect =
+    "/rest/v1/farmer_profiles?select=id,email,full_name,preferred_district,preferred_commodities,daily_email_alerts,daily_alerts_enabled,preferred_language,last_emailed_date,last_searched_crop,alert_crops,target_alerts";
   const fullSelect =
     "/rest/v1/farmer_profiles?select=id,email,full_name,preferred_district,preferred_commodities,daily_email_alerts,daily_alerts_enabled,preferred_language,last_emailed_date,last_searched_crop,alert_crops";
   const midSelect =
@@ -244,37 +246,72 @@ async function fetchFarmerProfilesMap(supabaseUrl, serviceKey) {
   };
 
   try {
-    const rows = await supabaseGetJson(supabaseUrl, serviceKey, fullSelect);
-    return { map: toMap(rows), supportsLastEmailedDate: true };
+    const rows = await supabaseGetJson(
+      supabaseUrl,
+      serviceKey,
+      fullWithTargetsSelect
+    );
+    return {
+      map: toMap(rows),
+      supportsLastEmailedDate: true,
+      supportsTargetAlerts: true,
+    };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.warn(
-      "Could not query full farmer_profiles columns (retrying without crop-alert columns):",
+      "Could not query target_alerts column (retrying without target_alerts):",
       msg
     );
     try {
-      const rows = await supabaseGetJson(supabaseUrl, serviceKey, midSelect);
-      return { map: toMap(rows), supportsLastEmailedDate: true };
-    } catch (midErr) {
-      const midMsg = midErr instanceof Error ? midErr.message : String(midErr);
+      const rows = await supabaseGetJson(supabaseUrl, serviceKey, fullSelect);
+      return {
+        map: toMap(rows),
+        supportsLastEmailedDate: true,
+        supportsTargetAlerts: false,
+      };
+    } catch (innerErr) {
+      const innerMsg = innerErr instanceof Error ? innerErr.message : String(innerErr);
       console.warn(
-        "Could not query last_emailed_date column (retrying legacy schema):",
-        midMsg
+        "Could not query full farmer_profiles columns (retrying without crop-alert columns):",
+        innerMsg
       );
       try {
-        const rows = await supabaseGetJson(supabaseUrl, serviceKey, legacySelect);
+        const rows = await supabaseGetJson(supabaseUrl, serviceKey, midSelect);
         return {
           map: toMap(rows),
-          supportsLastEmailedDate: !midMsg
-            .toLowerCase()
-            .includes("last_emailed_date"),
+          supportsLastEmailedDate: true,
+          supportsTargetAlerts: false,
         };
-      } catch (legacyErr) {
+      } catch (midErr) {
+        const midMsg = midErr instanceof Error ? midErr.message : String(midErr);
         console.warn(
-          "Could not query farmer_profiles (continuing with auth.users):",
-          legacyErr instanceof Error ? legacyErr.message : legacyErr
+          "Could not query last_emailed_date column (retrying legacy schema):",
+          midMsg
         );
-        return { map: new Map(), supportsLastEmailedDate: false };
+        try {
+          const rows = await supabaseGetJson(
+            supabaseUrl,
+            serviceKey,
+            legacySelect
+          );
+          return {
+            map: toMap(rows),
+            supportsLastEmailedDate: !midMsg
+              .toLowerCase()
+              .includes("last_emailed_date"),
+            supportsTargetAlerts: false,
+          };
+        } catch (legacyErr) {
+          console.warn(
+            "Could not query farmer_profiles (continuing with auth.users):",
+            legacyErr instanceof Error ? legacyErr.message : legacyErr
+          );
+          return {
+            map: new Map(),
+            supportsLastEmailedDate: false,
+            supportsTargetAlerts: false,
+          };
+        }
       }
     }
   }
@@ -571,7 +608,11 @@ async function main() {
     fetchAllAuthUsers(supabaseUrl, serviceRoleKey),
     fetchFarmerProfilesMap(supabaseUrl, serviceRoleKey),
   ]);
-  const { map: profilesMap, supportsLastEmailedDate } = profilesResult;
+  const {
+    map: profilesMap,
+    supportsLastEmailedDate,
+    supportsTargetAlerts,
+  } = profilesResult;
 
   const recipientsMap = new Map();
 
@@ -611,6 +652,9 @@ async function main() {
       alert_crops: Array.isArray(profile?.alert_crops)
         ? profile.alert_crops
         : null,
+      target_alerts: Array.isArray(profile?.target_alerts)
+        ? profile.target_alerts
+        : [],
       preferred_language: profile?.preferred_language || "kn",
       last_emailed_date:
         typeof profile?.last_emailed_date === "string"
@@ -645,6 +689,9 @@ async function main() {
       alert_crops: Array.isArray(profile.alert_crops)
         ? profile.alert_crops
         : null,
+      target_alerts: Array.isArray(profile.target_alerts)
+        ? profile.target_alerts
+        : [],
       preferred_language: profile.preferred_language || "kn",
       last_emailed_date:
         typeof profile.last_emailed_date === "string"
@@ -762,12 +809,123 @@ async function main() {
     }
   }
 
+  // Optional Target Price Trigger check on latestDataDate
+  let targetTriggersSent = 0;
+  if (supportsTargetAlerts) {
+    const bestLatestByCrop = new Map();
+    for (const row of allRows) {
+      if (String(row.arrival_date || "").slice(0, 10) !== latestDataDate) {
+        continue;
+      }
+      const key = String(row.commodity || "").trim().toLowerCase();
+      const modal = Number(row.modal_price || 0);
+      if (!key || !Number.isFinite(modal) || modal <= 0) continue;
+      const existing = bestLatestByCrop.get(key);
+      if (!existing || modal > Number(existing.modal_price || 0)) {
+        bestLatestByCrop.set(key, row);
+      }
+    }
+
+    for (const recipient of recipients) {
+      if (!Array.isArray(recipient.target_alerts) || recipient.target_alerts.length === 0) {
+        continue;
+      }
+      const nextTargets = recipient.target_alerts.map((t) => ({ ...t }));
+      let updatedAny = false;
+
+      for (let i = 0; i < nextTargets.length; i += 1) {
+        const entry = nextTargets[i];
+        const cropName = typeof entry?.crop === "string" ? entry.crop.trim() : "";
+        const targetPrice = Number(entry?.target_price_per_qtl || 0);
+        if (!cropName || !Number.isFinite(targetPrice) || targetPrice <= 0) {
+          continue;
+        }
+        if (entry?.last_triggered_date === latestDataDate) continue;
+
+        const match = bestLatestByCrop.get(cropName.toLowerCase());
+        const modal = Number(match?.modal_price || 0);
+        if (!match || modal < targetPrice) continue;
+
+        const cropKn = CROP_KANNADA_NAMES[match.commodity] || match.commodity;
+        const subject = `KisanBhav Target Price Hit! ${match.commodity} reached ${formatINR(modal)}/Qtl (${match.market})`;
+        const text = [
+          `ನಮಸ್ಕಾರ ${recipient.full_name || "Farmer"} / Hello ${recipient.full_name || "Farmer"},`,
+          "",
+          "🎯 ಗುರಿ ಬೆಲೆ ತಲುಪಿದೆ! / Target Price Triggered!",
+          `Crop: ${cropKn} (${match.commodity})`,
+          `Target: ${formatINR(targetPrice)}/Qtl`,
+          `Modal Price: ${formatINR(modal)}/Qtl`,
+          `Market: ${match.market} (${match.district})`,
+          `Date: ${latestDataDate}`,
+          "",
+          `Open KisanBhav Dashboard: ${DASHBOARD_URL}`,
+        ].join("\n");
+        const escapeHtmlText = (v) =>
+          String(v ?? "")
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;")
+            .replaceAll("'", "&#39;");
+        const html = `<div style="font-family:Arial,sans-serif;background:#FAF7F0;padding:16px;color:#1F2937;"><div style="max-width:560px;margin:0 auto;background:#FFFFFF;border:2px solid #10B981;border-radius:16px;padding:18px 20px;"><p style="margin:0;font-size:12px;font-weight:700;color:#047857;">🎯 ಗುರಿ ಬೆಲೆ ತಲುಪಿದೆ • Target Price Hit</p><h2 style="margin:6px 0 10px;font-size:19px;">${escapeHtmlText(cropKn)} (${escapeHtmlText(match.commodity)}) — ${escapeHtmlText(formatINR(modal))}/Qtl</h2><p style="margin:4px 0;font-size:13px;"><strong>Target:</strong> ${escapeHtmlText(formatINR(targetPrice))}/Qtl • <strong>Market:</strong> ${escapeHtmlText(match.market)} (${escapeHtmlText(match.district)})</p><p style="margin:4px 0 14px;font-size:13px;"><strong>Date:</strong> ${escapeHtmlText(latestDataDate)}</p><a href="${DASHBOARD_URL}" style="display:inline-block;background:#F59E0B;color:#111827;text-decoration:none;font-weight:800;font-size:13px;padding:10px 18px;border-radius:999px;">Open KisanBhav Dashboard →</a></div></div>`;
+
+        try {
+          await sendResendEmail({
+            apiKey: resendApiKey,
+            fromEmail: resendFrom,
+            toEmail: recipient.email,
+            subject,
+            text,
+            html,
+          });
+          nextTargets[i] = { ...entry, last_triggered_date: latestDataDate };
+          updatedAny = true;
+          targetTriggersSent += 1;
+        } catch (err) {
+          emailsFailed += 1;
+          console.error(
+            `Target trigger email failed for ${recipient.email} (${cropName}):`,
+            err instanceof Error ? err.message : err
+          );
+        }
+      }
+
+      if (updatedAny) {
+        try {
+          const baseUrl = supabaseUrl.replace(/\/$/, "");
+          const res = await fetch(
+            `${baseUrl}/rest/v1/farmer_profiles?id=eq.${encodeURIComponent(recipient.id)}`,
+            {
+              method: "PATCH",
+              headers: {
+                apikey: serviceRoleKey,
+                Authorization: `Bearer ${serviceRoleKey}`,
+                "Content-Type": "application/json",
+                Prefer: "return=minimal",
+              },
+              body: JSON.stringify({ target_alerts: nextTargets }),
+            }
+          );
+          if (!res.ok) {
+            throw new Error(`PATCH status ${res.status}`);
+          }
+        } catch (updateErr) {
+          console.warn(
+            `Target email sent for ${recipient.email}, but failed updating target_alerts:`,
+            updateErr instanceof Error ? updateErr.message : updateErr
+          );
+        }
+      }
+    }
+  }
+
   console.log("=== KisanBhav Daily 8:00 AM IST Email Dispatch Summary ===");
   console.log(
     JSON.stringify({
       sent: emailsSent,
       skipped: emailsSkipped,
       failed: emailsFailed,
+      targetTriggersSent,
       latestDataDate,
     })
   );

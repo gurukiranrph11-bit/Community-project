@@ -1,4 +1,10 @@
 import { getSupabaseClient } from "@/lib/supabase";
+import {
+  sanitizeTargetAlerts,
+  type TargetAlertItem,
+} from "@/lib/price-intelligence";
+
+export type { TargetAlertItem };
 
 export const ALL_16_COMMODITIES: string[] = [
   "Banana",
@@ -37,6 +43,7 @@ export interface FarmerProfile {
   last_emailed_date?: string | null;
   last_searched_crop?: string | null;
   alert_crops?: string[] | null;
+  target_alerts?: TargetAlertItem[] | null;
   preferred_language: "kn" | "en";
   updated_at: string;
 }
@@ -58,6 +65,7 @@ export interface FarmerProfileUpsertInput {
   daily_alerts_enabled: boolean;
   last_searched_crop?: string | null;
   alert_crops?: string[] | null;
+  target_alerts?: TargetAlertItem[] | null;
   preferred_language: "kn" | "en";
 }
 
@@ -194,6 +202,9 @@ export async function upsertFarmerProfile(
   if (input.alert_crops !== undefined) {
     fullPayload.alert_crops = sanitizeAlertCrops(input.alert_crops);
   }
+  if (input.target_alerts !== undefined) {
+    fullPayload.target_alerts = sanitizeTargetAlerts(input.target_alerts);
+  }
   if (typeof input.latitude === "number" && Number.isFinite(input.latitude)) {
     fullPayload.latitude = input.latitude;
   }
@@ -228,6 +239,7 @@ export async function upsertFarmerProfile(
       msg.includes("preferred_crop") ||
       msg.includes("last_searched_crop") ||
       msg.includes("alert_crops") ||
+      msg.includes("target_alerts") ||
       msg.includes("schema cache");
 
     if (isMissingOptionalColumn) {

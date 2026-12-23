@@ -202,6 +202,18 @@ export interface Translations {
     updatedTodayBadge: string;
     ratesAsOfBadge: (isoDate: string) => string;
     syncStatusPill: (dateLabel: string, districts: number, markets: number) => string;
+    volatilityLabel: string;
+    volatilityLow: string;
+    volatilityMedium: string;
+    volatilityHigh: string;
+    volatilityTooltip: (spreadPct: number) => string;
+    trend7dVs15dLabel: string;
+    trend7dAvgLabel: string;
+    trend15dAvgLabel: string;
+    trendHigher: string;
+    trendLower: string;
+    trendSteady: string;
+    sellNowHighPerishability: string;
   };
   footer: {
     builtFor: string;
@@ -362,6 +374,12 @@ export interface Translations {
     selectAtLeastOneHint: string;
     closePickerAria: string;
     noCropsFoundLabel: string;
+    targetPriceInputLabel: string;
+    targetPricePlaceholder: string;
+    perishableWarningNote: string;
+    invalidTargetPriceError: string;
+    pickerGuideNotice: string;
+    dismissNoticeAria: string;
   };
   markets: Record<string, string>;
   districts: Record<string, string>;
@@ -585,6 +603,20 @@ export const translations: Record<Locale, Translations> = {
       ratesAsOfBadge: (isoDate) => `ದಿನಾಂಕ: ${isoDate}`,
       syncStatusPill: (dateLabel, districts, markets) =>
         `ನವೀಕರಣ: ${dateLabel} • ${districts} ಜಿಲ್ಲೆಗಳು • ${markets} ಎಪಿಎಂಸಿಗಳು`,
+      volatilityLabel: "ಏರಿಳಿತ",
+      volatilityLow: "ಕಡಿಮೆ",
+      volatilityMedium: "ಮಧ್ಯಮ",
+      volatilityHigh: "ಹೆಚ್ಚು",
+      volatilityTooltip: (spreadPct) =>
+        `ಕನಿಷ್ಠ ಮತ್ತು ಗರಿಷ್ಠ ಸಗಟು ದರಗಳ ವ್ಯತ್ಯಾಸ ಮಾದರಿ ದರದ ${spreadPct.toFixed(1)}% ಇದೆ`,
+      trend7dVs15dLabel: "7 ದಿನ vs 15 ದಿನ ಸರಾಸರಿ",
+      trend7dAvgLabel: "7 ದಿನ",
+      trend15dAvgLabel: "15 ದಿನ",
+      trendHigher: "ಹೆಚ್ಚಾಗಿದೆ",
+      trendLower: "ಕಡಿಮೆಯಾಗಿದೆ",
+      trendSteady: "ಸ್ಥಿರವಾಗಿದೆ",
+      sellNowHighPerishability:
+        "ಈಗಲೇ ಮಾರಾಟ ಮಾಡಿ — ಹತ್ತಿರದ ಮಾರುಕಟ್ಟೆ ಹೋಲಿಸಿ",
     },
     footer: {
       builtFor: "ಕಿಸಾನ್‌ಭಾವ್ • ಕರ್ನಾಟಕದ ರೈತರಿಗಾಗಿ ನಿರ್ಮಿಸಲಾಗಿದೆ",
@@ -764,6 +796,15 @@ export const translations: Record<Locale, Translations> = {
       selectAtLeastOneHint: "ದೃಢೀಕರಿಸಲು 1–3 ಬೆಳೆಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
       closePickerAria: "ಬೆಳೆ ಆಯ್ಕೆ ಪ್ಯಾನಲ್ ಮುಚ್ಚಿ",
       noCropsFoundLabel: "ಹೊಂದಾಣಿಕೆಯಾಗುವ ಬೆಳೆ ಕಂಡುಬಂದಿಲ್ಲ",
+      targetPriceInputLabel: "ಗುರಿ ಬೆಲೆ ₹/ಕ್ವಿಂಟಾಲ್ (ಐಚ್ಛಿಕ)",
+      targetPricePlaceholder: "ಉದಾ: 3000",
+      perishableWarningNote:
+        "ಬೇಗನೆ ಹಾಳಾಗುವ ಬೆಳೆ — ಗುರಿ ಬೆಲೆ ಸಿಗದಿದ್ದರೆ ಹೆಚ್ಚು ದಿನ ಕಾಯಬೇಡಿ.",
+      invalidTargetPriceError:
+        "ದಯವಿಟ್ಟು ಮಾನ್ಯ ಧನಾತ್ಮಕ ಗುರಿ ಬೆಲೆ (₹/ಕ್ವಿಂ) ನಮೂದಿಸಿ.",
+      pickerGuideNotice:
+        "ನೀವು ಯಾವುದಾದರೂ ಬೆಳೆ ಬೆಳೆಯುತ್ತಿದ್ದರೆ, ಅದನ್ನು ಕ್ಲಿಕ್ ಮಾಡಿ.",
+      dismissNoticeAria: "ಸೂಚನೆಯನ್ನು ಮುಚ್ಚಿ",
     },
     markets: {
       "Mandya APMC": "ಮಂಡ್ಯ APMC",
@@ -1089,6 +1130,19 @@ export const translations: Record<Locale, Translations> = {
       ratesAsOfBadge: (isoDate) => `Rates as of ${isoDate}`,
       syncStatusPill: (dateLabel, districts, markets) =>
         `Synced: ${dateLabel} • ${districts} Districts • ${markets} APMCs`,
+      volatilityLabel: "Volatility",
+      volatilityLow: "Low",
+      volatilityMedium: "Medium",
+      volatilityHigh: "High",
+      volatilityTooltip: (spreadPct) =>
+        `Gap between min and max wholesale prices is ${spreadPct.toFixed(1)}% of modal price`,
+      trend7dVs15dLabel: "7d vs 15d average",
+      trend7dAvgLabel: "7d avg",
+      trend15dAvgLabel: "15d avg",
+      trendHigher: "Higher",
+      trendLower: "Lower",
+      trendSteady: "Steady",
+      sellNowHighPerishability: "Sell Now — Compare Nearest Mandis",
     },
     footer: {
       builtFor: "KisanBhav • Built for Karnataka Farmers",
@@ -1266,6 +1320,15 @@ export const translations: Record<Locale, Translations> = {
       selectAtLeastOneHint: "Select 1–3 crops to confirm.",
       closePickerAria: "Close crop selector panel",
       noCropsFoundLabel: "No matching crops found",
+      targetPriceInputLabel: "Target ₹/Qtl (optional)",
+      targetPricePlaceholder: "e.g. 3000",
+      perishableWarningNote:
+        "Perishable crop — avoid waiting past shelf life if prices stay below target.",
+      invalidTargetPriceError:
+        "Please enter a valid positive target price (₹/Qtl).",
+      pickerGuideNotice:
+        "If you are growing any of these crops, click to select them.",
+      dismissNoticeAria: "Dismiss helper notice",
     },
     markets: {
       "Mandya APMC": "Mandya APMC",

@@ -24,6 +24,9 @@ import {
 } from "lucide-react";
 import { GlassShatterButton } from "@/components/GlassShatterButton";
 import { useLanguage } from "@/components/LanguageProvider";
+import { MarketVolatilityBadge } from "@/components/MarketVolatilityBadge";
+import { PriceTrendComparisonBar } from "@/components/PriceTrendComparisonBar";
+import type { PriceTrend7d15d } from "@/lib/price-intelligence";
 import {
   DEFAULT_ORIGIN_DISTRICT,
   DEFAULT_ORIGIN_TALUK,
@@ -62,6 +65,8 @@ interface OriginDestinationPanelProps {
   selectedDestinationMarket: string | null;
   onSelectDestinationMarket: (market: string | null) => void;
   todayIso: string;
+  selectedCrop?: string;
+  priceTrend?: PriceTrend7d15d | null;
 }
 
 export function OriginDestinationPanel({
@@ -86,6 +91,8 @@ export function OriginDestinationPanel({
   selectedDestinationMarket,
   onSelectDestinationMarket,
   todayIso,
+  selectedCrop = "",
+  priceTrend = null,
 }: OriginDestinationPanelProps) {
   const { locale, t } = useLanguage();
 
@@ -811,6 +818,11 @@ export function OriginDestinationPanel({
                               activeDestination.arrivalDate
                             )}
                       </span>
+                      <MarketVolatilityBadge
+                        minPrice={activeDestination.minPrice}
+                        maxPrice={activeDestination.maxPrice}
+                        modalPrice={activeDestination.modalPrice}
+                      />
                     </div>
                     <h3 className="mt-1 break-words text-xl font-black tracking-tight text-slate-900 sm:text-2xl lg:text-3xl">
                       {t.markets[activeDestination.market] ??
@@ -886,6 +898,12 @@ export function OriginDestinationPanel({
                     </p>
                   </div>
                 </div>
+
+                {/* Compact 7d vs 15d Average Comparison & High-Perishability Spoilage Guard */}
+                <PriceTrendComparisonBar
+                  crop={activeDestination.commodity || selectedCrop}
+                  trend={priceTrend}
+                />
               </div>
 
               {/* Save Action + Interactive Top 3 Mandis (#1, #2, #3 clickable to inspect) */}
