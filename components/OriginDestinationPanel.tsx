@@ -509,13 +509,13 @@ export function OriginDestinationPanel({
     : null;
 
   return (
-    <div className="mb-8 grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
-      {/* LEFT: ORIGIN CARD ("From / ಮೂಲ ಸ್ಥಳ") */}
+    <div className="mb-8 grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+      {/* LEFT: ORIGIN CARD ("From / ಮೂಲ ಸ್ಥಳ") — hugs content cleanly with no blank gap */}
       <motion.section
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="flex min-w-0 flex-col justify-between rounded-3xl border border-amber-300/60 bg-white/90 p-4 shadow-[0_18px_45px_rgba(17,24,39,0.07)] backdrop-blur-xl sm:p-6 lg:col-span-5"
+        className="flex min-w-0 flex-col rounded-3xl border border-amber-300/60 bg-white/90 p-4 shadow-[0_18px_45px_rgba(17,24,39,0.07)] backdrop-blur-xl sm:p-6 lg:col-span-5"
       >
         <div className="space-y-4">
           {/* Header & Source Badge */}
