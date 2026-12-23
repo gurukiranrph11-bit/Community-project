@@ -323,14 +323,20 @@ export function PriceTrendComparisonBar({
   const activeAvg15d = series?.avg15d ?? trend?.avg15d ?? null;
   const latestPointPrice =
     series && series.points.length > 0
-      ? series.points[series.points.length - 1].modalPrice
+      ? series.latestPrice ?? series.points[series.points.length - 1].modalPrice
       : null;
+  // Current Price MUST match the exact last plotted modal_price point on the chart
+  // so Current Price, 7-Day Avg, 15-Day Avg, and the graph stay mathematically consistent.
   const resolvedCurrentPrice =
-    typeof currentPrice === "number" &&
-    Number.isFinite(currentPrice) &&
-    currentPrice > 0
-      ? currentPrice
-      : latestPointPrice ?? activeAvg7d;
+    latestPointPrice !== null &&
+    Number.isFinite(latestPointPrice) &&
+    latestPointPrice > 0
+      ? latestPointPrice
+      : typeof currentPrice === "number" &&
+          Number.isFinite(currentPrice) &&
+          currentPrice > 0
+        ? currentPrice
+        : activeAvg7d;
 
   const decision = getSellHoldRecommendation(perishability, activeDirection);
 
@@ -438,10 +444,29 @@ export function PriceTrendComparisonBar({
             {marketName && (
               <span className="font-semibold text-stone-600">
                 {" "}
-                — {locale === "kn" ? marketKn : marketEn}
+                —{" "}
+                {series?.scope === "crop"
+                  ? locale === "kn"
+                    ? "ಎಲ್ಲಾ ಮಾರುಕಟ್ಟೆಗಳು"
+                    : "All Markets Avg"
+                  : locale === "kn"
+                    ? marketKn
+                    : marketEn}
               </span>
             )}
           </h4>
+          {series && (
+            <p className="mt-0.5 text-[11px] font-medium text-stone-500">
+              {series.variety === "ALL"
+                ? locale === "kn"
+                  ? "ಎಲ್ಲಾ ತಳಿಗಳ ಸರಾಸರಿ ಮಾದರಿ ಬೆಲೆ"
+                  : "All Varieties avg modal price"
+                : `${t.varieties[series.variety] ?? series.variety} • ${
+                    locale === "kn" ? "ಮಾದರಿ ಬೆಲೆ" : "modal price"
+                  }`}
+              {series.anchorDate ? ` • ${series.anchorDate}` : ""}
+            </p>
+          )}
         </div>
 
         <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-950">

@@ -206,12 +206,19 @@ function subtractDaysIso(isoDate: string, days: number): string {
 export function compute7dVs15dTrend(
   rows: MandiPriceRow[],
   crop: string,
-  globalMaxDate?: string | null
+  globalMaxDate?: string | null,
+  variety?: string | null
 ): PriceTrend7d15d | null {
   const targetLower = crop.trim().toLowerCase();
+  const targetVariety =
+    variety && variety.trim() && variety.trim().toUpperCase() !== "ALL"
+      ? variety.trim().toLowerCase()
+      : "";
+
   const cropRows = rows.filter(
     (r) =>
       r.commodity.trim().toLowerCase() === targetLower &&
+      (!targetVariety || r.variety.trim().toLowerCase() === targetVariety) &&
       typeof r.modalPrice === "number" &&
       Number.isFinite(r.modalPrice) &&
       r.modalPrice > 0 &&
@@ -232,19 +239,29 @@ export function compute7dVs15dTrend(
   const cutoff7d = subtractDaysIso(anchorDate, 6);
   const cutoff15d = subtractDaysIso(anchorDate, 14);
 
+  // Aggregate daily modal_price averages first so avg7d/avg15d match plotted chart points
+  const dailyBuckets = new Map<string, { sum: number; count: number }>();
+  for (const row of cropRows) {
+    if (row.arrivalDate <= anchorDate && row.arrivalDate >= cutoff15d) {
+      const prev = dailyBuckets.get(row.arrivalDate) ?? { sum: 0, count: 0 };
+      prev.sum += row.modalPrice;
+      prev.count += 1;
+      dailyBuckets.set(row.arrivalDate, prev);
+    }
+  }
+
   let sum7 = 0;
   let count7 = 0;
   let sum15 = 0;
   let count15 = 0;
 
-  for (const row of cropRows) {
-    if (row.arrivalDate <= anchorDate && row.arrivalDate >= cutoff15d) {
-      sum15 += row.modalPrice;
-      count15 += 1;
-      if (row.arrivalDate >= cutoff7d) {
-        sum7 += row.modalPrice;
-        count7 += 1;
-      }
+  for (const [date, bucket] of dailyBuckets.entries()) {
+    const dayAvg = bucket.sum / bucket.count;
+    sum15 += dayAvg;
+    count15 += 1;
+    if (date >= cutoff7d) {
+      sum7 += dayAvg;
+      count7 += 1;
     }
   }
 
@@ -282,12 +299,15 @@ export interface PriceTrendSeries {
   points: PriceTrendSeriesPoint[];
   distinctDays: number;
   hasLessThan15Days: boolean;
+  latestPrice: number;
   avg7d: number;
   avg15d: number;
   diffAmount: number;
   diffPct: number;
   direction: TrendDirection;
   anchorDate: string;
+  scope: "market" | "crop";
+  variety: string;
 }
 
 export type SellHoldDecision =
@@ -297,21 +317,32 @@ export type SellHoldDecision =
   | "stable";
 
 /**
- * Builds up to a 15-day daily modal price series (NO 30-day window) for a crop
- * and optional specific APMC market. Never hides sparse history — returns even
- * 1+ historical points with `hasLessThan15Days = distinctDays < 15`.
+ * Builds up to a 15-day daily modal price series (NO 30-day window) for a crop,
+ * selected variety (or "ALL" averaged per date), and optional specific APMC market.
+ * Current price, avg7d, avg15d, and every plotted point come from the EXACT same
+ * filtered `modal_price` dataset (never mixing max_price or unfiltered varieties).
  */
 export function build7d15dTrendSeries(
   rows: MandiPriceRow[],
   crop: string,
-  options: { market?: string; globalMaxDate?: string | null } = {}
+  options: {
+    market?: string;
+    variety?: string;
+    globalMaxDate?: string | null;
+  } = {}
 ): PriceTrendSeries | null {
   const targetCrop = crop.trim().toLowerCase();
   const targetMarket = options.market?.trim().toLowerCase() || "";
+  const rawVariety = options.variety?.trim() || "ALL";
+  const targetVariety =
+    rawVariety && rawVariety.toUpperCase() !== "ALL"
+      ? rawVariety.toLowerCase()
+      : "";
 
   const validCropRows = rows.filter(
     (r) =>
       r.commodity.trim().toLowerCase() === targetCrop &&
+      (!targetVariety || r.variety.trim().toLowerCase() === targetVariety) &&
       typeof r.modalPrice === "number" &&
       Number.isFinite(r.modalPrice) &&
       r.modalPrice > 0 &&
@@ -325,12 +356,10 @@ export function build7d15dTrendSeries(
       )
     : [];
 
-  // Use market-specific rows when available; if sparse (< 2 dates), fall back to crop-wide history
+  // Use market-specific rows when available; if sparse (< 2 dates), fall back to crop+variety-wide history
   const distinctMarketDates = new Set(marketRows.map((r) => r.arrivalDate));
-  const pool =
-    marketRows.length > 0 && distinctMarketDates.size >= 2
-      ? marketRows
-      : validCropRows;
+  const useMarketScope = marketRows.length > 0 && distinctMarketDates.size >= 2;
+  const pool = useMarketScope ? marketRows : validCropRows;
 
   let maxPoolDate = pool[0].arrivalDate;
   for (const row of pool) {
@@ -348,10 +377,6 @@ export function build7d15dTrendSeries(
 
   // Group daily average modal price within the 15-day window
   const dailyBuckets = new Map<string, { sum: number; count: number }>();
-  let sum7 = 0;
-  let count7 = 0;
-  let sum15 = 0;
-  let count15 = 0;
 
   for (const row of pool) {
     if (row.arrivalDate > anchorDate || row.arrivalDate < cutoff15d) continue;
@@ -359,13 +384,6 @@ export function build7d15dTrendSeries(
     prev.sum += row.modalPrice;
     prev.count += 1;
     dailyBuckets.set(row.arrivalDate, prev);
-
-    sum15 += row.modalPrice;
-    count15 += 1;
-    if (row.arrivalDate >= cutoff7d) {
-      sum7 += row.modalPrice;
-      count7 += 1;
-    }
   }
 
   // If the 15-day window had zero rows, keep whatever historical points exist so chart stays visible
@@ -375,11 +393,7 @@ export function build7d15dTrendSeries(
       prev.sum += row.modalPrice;
       prev.count += 1;
       dailyBuckets.set(row.arrivalDate, prev);
-      sum15 += row.modalPrice;
-      count15 += 1;
     }
-    sum7 = sum15;
-    count7 = count15;
   }
 
   const points: PriceTrendSeriesPoint[] = Array.from(dailyBuckets.entries())
@@ -389,12 +403,21 @@ export function build7d15dTrendSeries(
       modalPrice: Math.round(bucket.sum / bucket.count),
     }));
 
-  if (points.length === 0 || count15 === 0) return null;
+  if (points.length === 0) return null;
 
-  const avg15d = Math.round(sum15 / count15);
-  const avg7d = count7 > 0 ? Math.round(sum7 / count7) : avg15d;
+  // Compute avg7d and avg15d directly from the exact plotted daily points
+  const points7d = points.filter((p) => p.date >= cutoff7d);
+  const active7dPoints =
+    points7d.length > 0 ? points7d : points.slice(-Math.min(7, points.length));
+
+  const sum15 = points.reduce((acc, p) => acc + p.modalPrice, 0);
+  const sum7 = active7dPoints.reduce((acc, p) => acc + p.modalPrice, 0);
+
+  const avg15d = Math.round(sum15 / points.length);
+  const avg7d = Math.round(sum7 / active7dPoints.length);
   if (avg15d <= 0) return null;
 
+  const latestPrice = points[points.length - 1].modalPrice;
   const diffAmount = avg7d - avg15d;
   const diffPct = ((avg7d - avg15d) / avg15d) * 100;
 
@@ -406,12 +429,15 @@ export function build7d15dTrendSeries(
     points,
     distinctDays: points.length,
     hasLessThan15Days: points.length < 15,
+    latestPrice,
     avg7d,
     avg15d,
     diffAmount,
     diffPct,
     direction,
     anchorDate,
+    scope: useMarketScope ? "market" : "crop",
+    variety: targetVariety ? rawVariety : "ALL",
   };
 }
 

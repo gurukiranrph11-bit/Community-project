@@ -217,16 +217,18 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
   );
 
   const selectedCropTrend = useMemo(
-    () => compute7dVs15dTrend(rows, selectedCrop, globalMaxDate),
-    [rows, selectedCrop, globalMaxDate]
+    () =>
+      compute7dVs15dTrend(rows, selectedCrop, globalMaxDate, selectedVariety),
+    [rows, selectedCrop, globalMaxDate, selectedVariety]
   );
 
   const selectedCropTrendSeries = useMemo(
     () =>
       build7d15dTrendSeries(rows, selectedCrop, {
+        variety: selectedVariety,
         globalMaxDate,
       }),
-    [rows, selectedCrop, globalMaxDate]
+    [rows, selectedCrop, selectedVariety, globalMaxDate]
   );
 
   const effectiveLastSearchedCrop = useMemo(
@@ -489,11 +491,12 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
     for (const mandi of rankedMandis) {
       map[mandi.market] = build7d15dTrendSeries(rows, mandi.commodity, {
         market: mandi.market,
+        variety: selectedVariety,
         globalMaxDate,
       });
     }
     return map;
-  }, [rows, rankedMandis, globalMaxDate]);
+  }, [rows, rankedMandis, selectedVariety, globalMaxDate]);
 
   const availableResultDistricts = useMemo(() => {
     const set = new Set<string>();
@@ -2277,8 +2280,10 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
             selectedCrop={selectedCrop}
             priceTrend={selectedCropTrend}
             priceTrendSeries={
-              (selectedDestinationMarket
-                ? marketTrendSeriesMap[selectedDestinationMarket]
+              ((selectedDestinationMarket ?? rankedMandis[0]?.market)
+                ? marketTrendSeriesMap[
+                    selectedDestinationMarket ?? rankedMandis[0]?.market
+                  ]
                 : null) ?? selectedCropTrendSeries
             }
           />
