@@ -147,6 +147,37 @@ export async function updateAlertCrops(
   return { data: data as FarmerProfile, error: null };
 }
 
+export async function updateTargetAlerts(
+  userId: string,
+  targetAlerts: TargetAlertItem[]
+): Promise<{ data: FarmerProfile | null; error: string | null }> {
+  const supabase = getSupabaseClient();
+  if (!supabase || !userId) {
+    return { data: null, error: "Supabase is not configured." };
+  }
+
+  const normalized = sanitizeTargetAlerts(targetAlerts);
+
+  const { data, error } = await supabase
+    .from("farmer_profiles")
+    .upsert(
+      {
+        id: userId,
+        target_alerts: normalized,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "id" }
+    )
+    .select("*")
+    .single();
+
+  if (error) {
+    return { data: null, error: error.message };
+  }
+
+  return { data: data as FarmerProfile, error: null };
+}
+
 export async function fetchFarmerProfile(
   userId: string
 ): Promise<FarmerProfile | null> {

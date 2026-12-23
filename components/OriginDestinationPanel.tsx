@@ -1058,6 +1058,8 @@ export function OriginDestinationPanel({
                 {/* 7d vs 15d Average Price Trend Chart & Hold/Sell Decision Banner */}
                 <PriceTrendComparisonBar
                   crop={activeDestination.commodity || selectedCrop}
+                  marketName={activeDestination.market}
+                  currentPrice={activeDestination.modalPrice}
                   trend={priceTrend}
                   series={priceTrendSeries}
                 />

@@ -2283,6 +2283,193 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
             }
           />
 
+          {/* Always-Visible High-Contrast Transport Cost & Hamali Controls (Mobile / Tablet / Desktop) */}
+          <section
+            aria-label={
+              locale === "kn"
+                ? "ಸಾರಿಗೆ ವೆಚ್ಚ ಮತ್ತು ಹಮಾಲಿ ನಿಯಂತ್ರಣಗಳು"
+                : "Transport Cost and Hamali controls"
+            }
+            className="mb-6 rounded-2xl border-2 border-stone-200 bg-white p-4 shadow-sm sm:p-5"
+          >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-500/15 text-teal-700">
+                  <Truck className="h-5 w-5" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-extrabold text-[#111827] sm:text-base">
+                    {locale === "kn"
+                      ? "ಸಾರಿಗೆ ವೆಚ್ಚ & ಹಮಾಲಿ"
+                      : "Transport Cost & Hamali"}
+                  </h3>
+                  <p className="text-xs font-medium text-stone-600">
+                    {locale === "kn"
+                      ? "ಬೆಲೆ ಬದಲಾಯಿಸಿದರೆ ನಿವ್ವಳ ಲಾಭ ತಕ್ಷಣ ನವೀಕರಣಗೊಳ್ಳುತ್ತದೆ"
+                      : "Adjusting either updates Net-Profit live across all APMCs"}
+                  </p>
+                </div>
+              </div>
+
+              {(ratePerKm !== DEFAULT_RATE_PER_KM ||
+                hamaliPerQtl !== DEFAULT_HAMALI_PER_QTL) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRatePerKm(DEFAULT_RATE_PER_KM);
+                    setHamaliPerQtl(DEFAULT_HAMALI_PER_QTL);
+                    setSelectedDestinationMarket(null);
+                    setSaveStatus("idle");
+                  }}
+                  className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-amber-100"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>{locale === "kn" ? "ಮೂಲ ದರ" : "Reset defaults"}</span>
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+              {/* Transport Cost (Fuel / Diesel ₹/km) */}
+              <div className="rounded-xl border border-stone-200 bg-[#FAF7F0] p-3">
+                <label
+                  htmlFor="quick-rate-per-km"
+                  className="mb-2 flex items-center justify-between gap-2 text-xs font-extrabold text-slate-900 sm:text-sm"
+                >
+                  <span>
+                    {locale === "kn" ? "ಸಾರಿಗೆ ವೆಚ್ಚ" : "Transport Cost"}
+                  </span>
+                  <span className="text-[11px] font-semibold text-stone-600 tabular-nums">
+                    ₹/{t.results.kmUnit}
+                  </span>
+                </label>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label={
+                      locale === "kn"
+                        ? "ಸಾರಿಗೆ ವೆಚ್ಚ ಕಡಿಮೆ ಮಾಡಿ"
+                        : "Decrease transport cost"
+                    }
+                    onClick={() => {
+                      setRatePerKm((prev) =>
+                        Math.max(0, Math.round((prev - 1) * 10) / 10)
+                      );
+                      setSelectedDestinationMarket(null);
+                      setSaveStatus("idle");
+                    }}
+                    className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border-2 border-stone-300 bg-white text-slate-900 transition hover:border-amber-400 hover:bg-amber-50"
+                  >
+                    <Minus className="h-4 w-4" strokeWidth={2.5} />
+                  </button>
+                  <div className="relative min-w-0 flex-1">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-stone-500">
+                      ₹
+                    </span>
+                    <input
+                      id="quick-rate-per-km"
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step={0.5}
+                      value={ratePerKm}
+                      onChange={(e) => {
+                        const val = Number.parseFloat(e.target.value);
+                        setRatePerKm(Number.isNaN(val) || val < 0 ? 0 : val);
+                        setSelectedDestinationMarket(null);
+                        setSaveStatus("idle");
+                      }}
+                      className="min-h-[44px] w-full rounded-xl border-2 border-stone-300 bg-white py-2 pl-7 pr-3 text-center text-base font-extrabold text-[#111827] tabular-nums focus:border-[#F59E0B] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/30"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={
+                      locale === "kn"
+                        ? "ಸಾರಿಗೆ ವೆಚ್ಚ ಹೆಚ್ಚಿಸಿ"
+                        : "Increase transport cost"
+                    }
+                    onClick={() => {
+                      setRatePerKm((prev) =>
+                        Math.round((prev + 1) * 10) / 10
+                      );
+                      setSelectedDestinationMarket(null);
+                      setSaveStatus("idle");
+                    }}
+                    className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border-2 border-amber-400 bg-amber-300 text-slate-950 transition hover:bg-amber-400"
+                  >
+                    <Plus className="h-4 w-4" strokeWidth={2.5} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Hamali (Labor ₹/Qtl) */}
+              <div className="rounded-xl border border-stone-200 bg-[#FAF7F0] p-3">
+                <label
+                  htmlFor="quick-hamali-per-qtl"
+                  className="mb-2 flex items-center justify-between gap-2 text-xs font-extrabold text-slate-900 sm:text-sm"
+                >
+                  <span>{locale === "kn" ? "ಹಮಾಲಿ" : "Hamali"}</span>
+                  <span className="text-[11px] font-semibold text-stone-600 tabular-nums">
+                    ₹{t.results.perQtlUnit}
+                  </span>
+                </label>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label={
+                      locale === "kn" ? "ಹಮಾಲಿ ಕಡಿಮೆ ಮಾಡಿ" : "Decrease hamali"
+                    }
+                    onClick={() => {
+                      setHamaliPerQtl((prev) => Math.max(0, prev - 5));
+                      setSelectedDestinationMarket(null);
+                      setSaveStatus("idle");
+                    }}
+                    className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border-2 border-stone-300 bg-white text-slate-900 transition hover:border-amber-400 hover:bg-amber-50"
+                  >
+                    <Minus className="h-4 w-4" strokeWidth={2.5} />
+                  </button>
+                  <div className="relative min-w-0 flex-1">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-stone-500">
+                      ₹
+                    </span>
+                    <input
+                      id="quick-hamali-per-qtl"
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step={1}
+                      value={hamaliPerQtl}
+                      onChange={(e) => {
+                        const val = Number.parseFloat(e.target.value);
+                        setHamaliPerQtl(
+                          Number.isNaN(val) || val < 0 ? 0 : val
+                        );
+                        setSelectedDestinationMarket(null);
+                        setSaveStatus("idle");
+                      }}
+                      className="min-h-[44px] w-full rounded-xl border-2 border-stone-300 bg-white py-2 pl-7 pr-3 text-center text-base font-extrabold text-[#111827] tabular-nums focus:border-[#F59E0B] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/30"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={
+                      locale === "kn" ? "ಹಮಾಲಿ ಹೆಚ್ಚಿಸಿ" : "Increase hamali"
+                    }
+                    onClick={() => {
+                      setHamaliPerQtl((prev) => prev + 5);
+                      setSelectedDestinationMarket(null);
+                      setSaveStatus("idle");
+                    }}
+                    className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border-2 border-amber-400 bg-amber-300 text-slate-950 transition hover:bg-amber-400"
+                  >
+                    <Plus className="h-4 w-4" strokeWidth={2.5} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
           {/* 12-Column Agri-Fintech Workspace (Independent L/R Column Scrolling on Desktop) */}
           <div className="grid grid-cols-1 items-stretch gap-6 lg:h-[calc(100vh-88px)] lg:grid-cols-12 lg:gap-8 lg:overflow-hidden">
             {/* Sleek Left Control Dock (4 cols, independently scrollable on desktop) */}
@@ -2487,13 +2674,13 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                   <span>{t.controls.transportTitle}</span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label
                       htmlFor="rate-per-km"
-                      className="mb-1 block text-[11px] font-semibold text-stone-600 sm:text-xs"
+                      className="mb-1 block text-xs font-semibold text-stone-700"
                     >
-                      {t.controls.ratePerKmLabel}
+                      {locale === "kn" ? "ಸಾರಿಗೆ ವೆಚ್ಚ" : "Transport Cost"} ({t.controls.ratePerKmLabel})
                     </label>
                     <div className="relative">
                       <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-stone-500">
@@ -2511,7 +2698,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                           setSelectedDestinationMarket(null);
                           setSaveStatus("idle");
                         }}
-                        className="w-full rounded-xl border border-stone-200 bg-white py-2 pl-6 pr-10 text-sm font-bold text-[#111827] tabular-nums focus:border-[#F59E0B] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/30"
+                        className="min-h-[44px] w-full rounded-xl border border-stone-300 bg-white py-2 pl-6 pr-10 text-sm font-bold text-[#111827] tabular-nums focus:border-[#F59E0B] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/30"
                       />
                       <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-medium text-stone-500">
                         {t.controls.perKmSuffix}
@@ -2522,9 +2709,9 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                   <div>
                     <label
                       htmlFor="hamali-per-qtl"
-                      className="mb-1 block text-[11px] font-semibold text-stone-600 sm:text-xs"
+                      className="mb-1 block text-xs font-semibold text-stone-700"
                     >
-                      {t.controls.hamaliLabel}
+                      {locale === "kn" ? "ಹಮಾಲಿ" : "Hamali"} ({t.controls.hamaliLabel})
                     </label>
                     <div className="relative">
                       <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-stone-500">
@@ -2544,7 +2731,7 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                           setSelectedDestinationMarket(null);
                           setSaveStatus("idle");
                         }}
-                        className="w-full rounded-xl border border-stone-200 bg-white py-2 pl-6 pr-10 text-sm font-bold text-[#111827] tabular-nums focus:border-[#F59E0B] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/30"
+                        className="min-h-[44px] w-full rounded-xl border border-stone-300 bg-white py-2 pl-6 pr-10 text-sm font-bold text-[#111827] tabular-nums focus:border-[#F59E0B] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/30"
                       />
                       <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-medium text-stone-500">
                         {t.controls.perQtlSuffix}
@@ -2851,6 +3038,8 @@ export function KisanBhavWorkspace({ initialRows }: KisanBhavWorkspaceProps) {
                             {/* Visible 7d vs 15d Trend Chart & Hold/Sell Decision Banner */}
                             <PriceTrendComparisonBar
                               crop={mandi.commodity}
+                              marketName={mandi.market}
+                              currentPrice={mandi.modalPrice}
                               trend={selectedCropTrend}
                               series={
                                 marketTrendSeriesMap[mandi.market] ??
